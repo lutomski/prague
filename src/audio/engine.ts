@@ -6,7 +6,7 @@ export class Sound {
   muted = false;
   private ctx: AudioContext | null = null; private master!: GainNode; private wet!: ConvolverNode;
   private readonly bed: Record<string, GainNode> = {}; private noise!: AudioBuffer;
-  private nextNote = 0; private nextBird = 0; private nextCricket = 0; private step = 0; private bar = 0; private nextBusk = 0; private buskI = 0; private lastHour = -1;
+  private nextNote = 0; private nextBird = 0; private nextCricket = 0; private step = 0; private bar = 0; private nextBusk = 0; private buskI = 0;
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
@@ -32,6 +32,14 @@ export class Sound {
   private tone(f: number, t: number, len: number, vol: number, type: OscillatorType, wet = 0.5, attack = 0.01) { const c = this.ctx!, o = c.createOscillator(), g = c.createGain(), w = c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + len); w.gain.value = wet; o.connect(g); g.connect(this.master); g.connect(w).connect(this.wet); o.start(t); o.stop(t + len + 0.05); }
   private tick(freq: number, vol: number, len = 0.05) { const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.1; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 3, len + 0.02); }
   bell(f = 164, vol = 0.12, at = 0) { if (!this.ctx) return; const t = this.ctx.currentTime + at; for (const [k, v, l] of [[0.5, 0.7, 6], [1, 1, 4.5], [1.19, 0.6, 3.5], [1.5, 0.45, 2.6], [2, 0.6, 2.2], [2.74, 0.25, 1.3], [3.76, 0.15, 0.8]]) this.tone(f * k, t, l, vol * v, 'sine', 1, 0.004); }
+  /** Dzwonek Śmierci, kogut i dzwon wieży ratusza; głośność zależy od odległości od Orloja. */
+  orloj(cue: 'śmierć' | 'kogut' | 'godzina', d: number) {
+    const near = loudness(d, 75), far = loudness(d, 420), c = this.ctx; if (!c) return;
+    if (cue === 'godzina') { if (far > 0.002) this.bell(147, 0.02 + 0.13 * far); return; } if (near < 0.002) return; const t = c.currentTime;
+    if (cue === 'śmierć') { for (const [f, v] of [[1240, 0.035], [2510, 0.014], [3390, 0.007]]) this.tone(f, t, 0.9, v * near, 'sine', 0.5, 0.002); return; }
+    // Mechaniczny kogut: miech wydmuchuje trzy chrapliwe dźwięki, ostatni opada.
+    for (const [q, f, to, l] of [[0, 520, 640, 0.22], [0.27, 700, 760, 0.2], [0.52, 860, 430, 0.95]]) for (const [m, v] of [[1, 0.05], [1.51, 0.022], [2.02, 0.016]]) { const o = c.createOscillator(), g = c.createGain(), w = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * m, t + q); o.frequency.exponentialRampToValueAtTime(to * m, t + q + l); g.gain.setValueAtTime(0, t + q); g.gain.linearRampToValueAtTime(v * near, t + q + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + q + l); w.gain.value = 0.4; o.connect(g); g.connect(this.master); g.connect(w).connect(this.wet); o.start(t + q); o.stop(t + q + l + 0.05); }
+  }
   tramBell(d: number) { const v = loudness(d, 90); if (!this.ctx || !v) return; const t = this.ctx.currentTime; for (const q of [0, 0.16]) for (const f of [1870, 2790]) this.tone(f, t + q, 0.5, 0.05 * v, 'sine', 0.5, 0.002); }
   bicycleBell() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const q of [0, 0.09, 0.34, 0.43]) this.tone(2650 + q * 60, t + q, 0.45, 0.05, 'sine', 0.4, 0.002); }
   /** Dzwonek drzwi tramwaju. */
@@ -40,7 +48,7 @@ export class Sound {
   cup() { if (!this.ctx) return; const t = this.ctx.currentTime + 0.7; for (const [q, f, v] of [[0, 3150, 0.03], [0.07, 4300, 0.018], [0.34, 2900, 0.014]]) this.tone(f, t + q, 0.28, v, 'sine', 0.35, 0.001); }
   flutter() { if (this.ctx) for (let i = 0; i < 7; i++) setTimeout(() => this.ctx && this.tick(900 + Math.random() * 500, 0.22, 0.06), i * 55); }
 
-  update(h: Hear, hour: number, minute: number) {
+  update(h: Hear) {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     const t = c.currentTime, set = (n: string, v: number) => this.bed[n].gain.setTargetAtTime(v, t, 0.4);
     set('crowd', 0.05 + h.crowd * 0.5); set('river', h.river * 0.5); set('trees', h.trees * 0.16); set('tram', loudness(h.tram, 70) * 1.3); set('wheel', h.bike ? Math.min(1, h.moving / 7) * 0.14 : 0);
@@ -61,6 +69,5 @@ export class Sound {
     // Akordeonista na moście gra własnego walca.
     const v = loudness(h.busker, 55);
     if (t > this.nextBusk) { const mel = [9, 12, 16, 14, 12, 11, 12, 9, 4, 5, 9, 12, 11, 9, 8, 9, 4, 0, 2, 5, 9, 8, 11, 9], b = 0.36; if (v > 0.002) { const n = mel[this.buskI % mel.length], f = 261.63 * 2 ** (n / 12); for (const k of [1, 1.006]) this.tone(f * k, t, b * 1.5, 0.045 * v, 'sawtooth', 0.5, 0.05); if (this.buskI % 3 === 0) this.tone(130.8 * 2 ** ([-3, 2, 4, -3][Math.floor(this.buskI / 6) % 4] / 12), t, b * 1.2, 0.05 * v, 'triangle', 0.4, 0.03); } this.buskI++; this.nextBusk = t + b; }
-    if (hour !== this.lastHour) { if (this.lastHour >= 0 && minute === 0) for (let i = 0; i < ((hour + 11) % 12) + 1; i++) this.bell(147, 0.11, i * 2.3); this.lastHour = hour; }
   }
 }

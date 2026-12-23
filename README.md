@@ -22,6 +22,7 @@ npm run build    # production site in dist/
 | mouse | look around |
 | `Shift` | go faster |
 | `E` | get on or off a bike, tram or river boat, sit down or stand up |
+| `E` with the Orloj story open | skip to the next full hour and watch the apostles |
 | `B` | bicycle bell |
 | `H` | read the story of the place you are looking at |
 | `T` | walk by itself, or go on to the next stop of the guided route (start it in `Esc`, Historie) |

@@ -7,6 +7,7 @@ import { createDetails } from './landmarks/details.ts';
 import { createTraces } from './landmarks/traces.ts';
 import { createPetrin } from './landmarks/petrin.ts';
 import { createOrloj, pragueTime } from './landmarks/orloj.ts';
+import { nextShow, playsWhenFlowing } from './landmarks/orlojHour.ts';
 import { RidingBike, bikeMaterial } from './life/bike.ts';
 import { Crowd } from './life/crowd.ts';
 import type { Pose } from './life/crowd.ts';
@@ -152,6 +153,9 @@ async function main() {
   // Trasa: gość dochodzi sam, na przystanku otwiera się karta, a `T` prowadzi dalej.
   const goRoute = () => { if (Math.hypot(player.x - ROUTE.from[0], player.z - ROUTE.from[1]) > 260) teleport({ ...PLACES[0], at: ROUTE.from }); else { sitting.abandon(); people.reserved = null; voyage.abandon(); tram.abandon(); showMenu(false); lock(); } guide.card = null; route.begin(); stroll(); };
   const tale = new Tale($('tale'), $('voice'), () => { tell(); canvas.focus(); });
+  // Orloj: przy otwartej historii `E` przewija niebo do pełnej godziny i zaczyna się przedstawienie.
+  let waiting = false; const canWait = () => guide.card?.id === 'orloj' && !waiting && !orloj.hour.active;
+  const waitHour = () => { waiting = true; guide.card = null; const h = nextShow(clock.hour); clock.to(h); remember(h); if (!calm.matches) gaze.to(player, [693.1, -21.7, orloj.object.position.y + 12.4]); };
   const goStory = (s: Story) => { teleport({ name: s.cs, pl: s.pl, at: s.at, r: s.r, look: s.look }, world.groundAt(s.at[0], s.at[1], 1e9)); guide.card = null; guide.update(0.1, guest()); if (guide.near) tell(); };
   const showStrip = (v: boolean) => { strip.classList.toggle('off', !v); };
   const panel = new Menu({
@@ -178,6 +182,7 @@ async function main() {
     if (e.code === 'Escape') { const open = menu.hidden === true; showMenu(open); if (!open) lock(); return; }
     if (!menu.hidden) return;
     if (/^(Key[WASD]|Arrow)/.test(e.code)) { auto.stop(); auto.lost = false; onward = false; gaze.cancel(); if (e.code.startsWith('Arrow')) e.preventDefault(); }
+    if (e.code === 'KeyE' && canWait()) { waitHour(); return; }
     if (e.code === 'KeyE') { const chair = nearSeat(); if (sitting.active) sitting.stand(); else if (tram.active) tram.leave(player); else if (!bike && !voyage.active && tram.near(player)) { auto.stop(); auto.lost = false; tram.board(player, tram.near(player)!); sound.chime(); } else if (voyage.active) voyage.leave(total); else if (!bike && voyage.canBoard(player, total)) { auto.stop(); voyage.board(player, total); } else if (bike) dismount(); else { const b = nearBike(); if (b) mount(b); else if (chair) { auto.stop(); auto.lost = false; people.reserved = chair; sitting.sit(player, chair); sound.cup(); } } }
     if (/^(Key[WASD]|Arrow)/.test(e.code) && sitting.settled) sitting.stand();
     if (e.code === 'KeyT' && !voyage.active && !sitting.active && !tram.active) { if (auto.active) auto.stop(); else { guide.card = null; onward = false; gaze.cancel(); stroll(); } }
@@ -258,14 +263,18 @@ async function main() {
     busker.frame += dt * 4; busker.yaw += Math.sin(total * 1.7) * dt * 0.05;
     people.update(dt, seenBy, p, extra); river.update(dt, life.walkers > 0.5 && scenery.lamps < 0.5, away); pigeons.update(dt, p, scenery.lamps < 0.6, away); if (pigeons.scared) sound.flutter();
     props.update(seenBy); buildings.update(eye, 130); water.update(total); trees.update(total, eye);
+    // Pełna godzina: na prośbę gościa albo gdy doba płynie, co trzecia.
+    if (waiting && !clock.sweeping) { waiting = false; clockT = 0; orloj.hour.start(Math.floor(clock.hour + 1e-6)); } else if (!quick && !swept && clock.flowing && Math.floor(clock.hour) !== Math.floor(was) && playsWhenFlowing(Math.floor(clock.hour))) orloj.hour.start(Math.floor(clock.hour));
+    if (orloj.hour.active && (nudged > 0 || clock.sweeping)) orloj.hour.stop();
+    for (const cue of orloj.play(dt)) sound.orloj(cue, Math.hypot(p.x - 693, p.z + 22));
     if ((clockT -= dt) < 0) { clockT = 1; orloj.update(now24()); details.update(now24()); $('clock').textContent = clockText(clock.hour); }
     if ((!playing || !menu.hidden) && (panelT -= dt) < 0) { panelT = 0.2; panel.refresh(); }
     if (playing && (mapT -= dt) < 0) {
       mapT = 0.066; if (menu.hidden) { guide.update(0.066, guest()); if (!guide.card) onward = false; tale.show(guide.offer, guide.card, guide.card ? whereIs(player, target(guide.card)) : null); } map.draw(p.x, p.z, p.yaw, props.bikes);
       const b = riding || voyage.active || sitting.active || tram.active ? null : nearBike(), chair = b || p.speed > 2.4 ? null : nearSeat(), sea = riding || sitting.active ? null : tram.active ? tramHint() : boatHint() ?? (voyage.active || auto.active ? null : tramHint()); if (sitting.settled) satFor += 0.066; else satFor = 0;
-      say(sitting.active ? (sitting.settled && satFor < 5 ? '<kbd>E</kbd>Wstaję' : null) : sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : route.goal && !auto.active && !auto.lost && (p.speed < 0.3 || total % 40 < 5) ? `<kbd>T</kbd>Idziemy dalej: ${html(route.goal.pl)}` : chair && !auto.active ? `<kbd>E</kbd>${chair.place ? `Siadam: ${html(chair.place)}` : 'Siadam na ławce'}` : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
-      const t = now24(), river_ = voyage.active ? 1 : Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
-      sound.update({ crowd: Math.max(0.15, rynek, most) * air.now.walkers * (0.12 + 0.88 * life.walkers), night: scenery.lamps, river: river_, trees: Math.max(0.15, 1 - Math.hypot(p.x + 200, p.z - 60) / 160), tram: trams.nearest, busker: dry ? Math.hypot(p.x - spot[0], p.z - spot[1]) : Infinity, rain: air.now.rain, snow: air.now.snow, moving: p.speed, bike: riding, travelled: p.travelled }, t.h, clock.sweeping ? 1 : t.m);
+      say(canWait() && !riding ? `<kbd>E</kbd>Czekam do ${nextShow(clock.hour)}:00, zegar zagra` : waiting ? null : sitting.active ? (sitting.settled && satFor < 5 ? '<kbd>E</kbd>Wstaję' : null) : sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : route.goal && !auto.active && !auto.lost && (p.speed < 0.3 || total % 40 < 5) ? `<kbd>T</kbd>Idziemy dalej: ${html(route.goal.pl)}` : chair && !auto.active ? `<kbd>E</kbd>${chair.place ? `Siadam: ${html(chair.place)}` : 'Siadam na ławce'}` : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
+      const river_ = voyage.active ? 1 : Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
+      sound.update({ crowd: Math.max(0.15, rynek, most) * air.now.walkers * (0.12 + 0.88 * life.walkers), night: scenery.lamps, river: river_, trees: Math.max(0.15, 1 - Math.hypot(p.x + 200, p.z - 60) / 160), tram: trams.nearest, busker: dry ? Math.hypot(p.x - spot[0], p.z - spot[1]) : Infinity, rain: air.now.rain, snow: air.now.snow, moving: p.speed, bike: riding, travelled: p.travelled });
     }
     if (playing && (placeT -= dt) < 0) { placeT = 0.6; const q = finder.at(p.x, p.z); if (q && q.name !== shownPlace) { shownPlace = q.name; place.children[0].textContent = q.name; place.children[1].textContent = q.pl; place.style.opacity = '1'; placeT = 4.5; } else place.style.opacity = '0'; }
     // Co drugą klatkę wystarcza, chyba że widać własną postać w ruchu: wtedy cień odstawałby od kół.
@@ -278,6 +287,6 @@ async function main() {
   renderer.setAnimationLoop(frame);
   const go = (t: string, bikeStart: boolean) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plate blue'; b.textContent = t; b.onclick = () => begin(bikeStart); return b; };
   $('actions').replaceChildren(go('Idę pieszo', false), go('Biorę rower', true)); $('actions').querySelector('button')?.focus();
-  if (import.meta.env.DEV) Object.assign(window, { P: { guide, route, goRoute, tell, goStory, crowd, setWeather, sitting, tram, transit, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
+  if (import.meta.env.DEV) Object.assign(window, { P: { orloj, waitHour, guide, route, goRoute, tell, goStory, crowd, setWeather, sitting, tram, transit, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
 }
 main().catch(fail);
