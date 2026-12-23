@@ -124,10 +124,13 @@ for (const e of core) {
 }
 // Przejazdy pod wieżami mostowymi: pełna bryła zaczyna się nad bramą.
 const ground = new Terrain(terrain);
+/** Szkoła Tyńska ma piętro nad podcieniami; resztę wysokości robią szczyty z `eastSide.ts`. */
+const EAVES_FIX: Record<number, number> = { 30825032: 9.2 };
 const MIN_FIX: Record<number, number> = { 93479848: 9, 460016965: 7 };
 // Podcień Orloja z daszkiem: w jego miejscu stoi osobny model zegara.
 // Tak samo kolumna Mariacka, rozpisana w mapie na dziesięć klocków.
-const SKIP = new Set([481986568, 482235438, ...Array.from({ length: 10 }, (_, i) => 815041616 + i)]);
+// Ryzality i kolumny pałacu Kinskich rysuje `eastSide.ts`.
+const SKIP = new Set([481986568, 482235438, 479284815, 479284816, 479284830, 479284832, 479284834, 479284836, ...Array.from({ length: 10 }, (_, i) => 815041616 + i)]);
 const parts = srcs.filter((s) => s.part && !SKIP.has(s.e.id));
 const bb = (r: P2[]) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of r) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } return [a, b, c, d]; };
 const bbox = new Map(srcs.map((s) => [s, bb(s.p.outer)]));
@@ -187,6 +190,7 @@ function add(s: Src, p: Poly, leftover: boolean, carries = false) {
   const min = MIN_FIX[id] ?? num(t.min_height) ?? (num(t['building:min_level']) ?? 0) * 3.3;
   let eaves = total !== undefined ? total - roof : levels * 3.45 + 0.8 + (rnd - 0.5) * 0.8;
   if (leftover && sk) roof = Math.min(roof, 3.5);
+  eaves = EAVES_FIX[id] ?? eaves; if (EAVES_FIX[id]) roof = Math.min(roof, 4.7);
   if (eaves < min + 0.2) eaves = min + 0.2;
   const kind: BuildingKind = isRoof ? 'roof' : churchy ? 'church' : t.man_made === 'tower' || ((s.part || carries) && (total ?? 0) > 30) ? 'tower' : small ? 'shed' : /civic|public|government|university|school|museum|palace|castle/.test(type) ? 'civic' : 'house';
   // Piętra liczy się od ulicy po wyższej stronie: dom na skarpie nie może zapaść się pod nią okapem.
