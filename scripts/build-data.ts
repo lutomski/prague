@@ -306,7 +306,39 @@ for (const e of core) {
 // Balustrady mostów są w OSM murami na poziomie wody; mosty budujemy osobno.
 const decks = bridges.map((b) => unpack(b.o));
 const onDeck = (w: CityData['walls'][number]) => { const p = unpack(w.p); return p.some((q, i) => i > 0 && decks.some((d) => pointInRing((q[0] + p[i - 1][0]) / 2, (q[1] + p[i - 1][1]) / 2, d))); };
-const city: CityData = { buildings, far, roads, plazas, water, ponds, greens, walls: walls.filter((w) => !onDeck(w)), trams, points, bridges, terrain };
+// Linie tramwajowe: tory w kolejności przejazdu, przycięte do okolicy spaceru, i przystanki na swoim miejscu.
+interface Rel { type: string; id: number; tags?: Record<string, string>; members?: { type: string; ref: number; role: string }[]; geometry?: { lat: number; lon: number }[]; lat?: number; lon?: number }
+const transit = (JSON.parse(readFileSync(new URL('../.cache/transit.json', import.meta.url), 'utf8')) as { elements: Rel[] }).elements;
+const ways = new Map(transit.filter((e) => e.type === 'way').map((e) => [e.id, e.geometry!.map((g) => project(g.lat, g.lon))])), nodes = new Map(transit.filter((e) => e.type === 'node').map((e) => [e.id, e]));
+const near = ([x, z]: P2) => x > -1400 && x < 1300 && z > -1090 && z < 760, lines: CityData['lines'] = [];
+for (const r of transit) {
+  if (r.type !== 'relation' || r.tags?.route !== 'tram') continue;
+  const parts: P2[][] = []; let cur: P2[] = [];
+  const gap = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]), list = r.members!.filter((m) => m.type === 'way' && m.role === '').map((m) => ways.get(m.ref) ?? null);
+  list.forEach((w, i) => {
+    if (!w) { if (cur.length) parts.push(cur); cur = []; return; }
+    let p = w; const next = list[i + 1];
+    if (cur.length) { const e = cur[cur.length - 1]; if (gap(e, w[w.length - 1]) < gap(e, w[0])) p = [...w].reverse(); if (gap(e, p[0]) > 3) { parts.push(cur); cur = []; } }
+    else if (next && Math.min(gap(w[0], next[0]), gap(w[0], next[next.length - 1])) < Math.min(gap(w[w.length - 1], next[0]), gap(w[w.length - 1], next[next.length - 1]))) p = [...w].reverse();
+    cur.push(...(cur.length ? p.slice(1) : p));
+  });
+  if (cur.length) parts.push(cur);
+  for (const full of parts) {
+    let run: P2[] = []; const runs: P2[][] = []; for (const p of full) { if (near(p)) run.push(p); else { if (run.length > 1) runs.push(run); run = []; } } if (run.length > 1) runs.push(run);
+    for (const l of runs) {
+      const acc = [0]; for (let i = 1; i < l.length; i++) acc.push(acc[i - 1] + gap(l[i], l[i - 1])); if (acc[acc.length - 1] < 400) continue;
+      const stops: { n: string; s: number }[] = [];
+      for (const m of r.members!) {
+        const nd = m.type === 'node' && /stop/.test(m.role) ? nodes.get(m.ref) : null; if (!nd?.tags?.name) continue;
+        const q = project(nd.lat!, nd.lon!); let best = 6, s = -1; for (let i = 0; i + 1 < l.length; i++) { const L = acc[i + 1] - acc[i] || 1, t = Math.max(0, Math.min(1, ((q[0] - l[i][0]) * (l[i + 1][0] - l[i][0]) + (q[1] - l[i][1]) * (l[i + 1][1] - l[i][1])) / L ** 2)), d = Math.hypot(q[0] - l[i][0] - (l[i + 1][0] - l[i][0]) * t, q[1] - l[i][1] - (l[i + 1][1] - l[i][1]) * t); if (d < best) { best = d; s = acc[i] + L * t; } }
+        if (s > 45 && s < acc[acc.length - 1] - 20) stops.push({ n: nd.tags.name, s: +s.toFixed(1) });
+      }
+      if (stops.length) lines.push({ ref: r.tags.ref, to: r.tags.to ?? '', p: flat(l), stops: stops.sort((a, b) => a.s - b.s) });
+    }
+  }
+}
+const metro = transit.filter((e) => e.type === 'node' && e.tags?.railway === 'subway_entrance').map((e) => project(e.lat!, e.lon!)).filter((p) => inBox(p)).map((p) => p.map((v) => +v.toFixed(1)) as P2);
+const city: CityData = { lines, metro, buildings, far, roads, plazas, water, ponds, greens, walls: walls.filter((w) => !onDeck(w)), trams, points, bridges, terrain };
 const json = JSON.stringify(city);
 writeFileSync(new URL('../public/data/prague.json', import.meta.url), json);
 const kinds: Record<string, number> = {};

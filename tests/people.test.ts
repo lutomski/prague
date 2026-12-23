@@ -42,3 +42,12 @@ test('po przeniesieniu w inne miejsce ludzie są tam od razu', () => {
   const { people, drawn } = setup(); people.update(0.05, eye, eye, []); const there: View = { ...eye, x: -480, z: -150 }; people.update(0.05, there, there, []);
   expect([...drawn.values()].filter(([x, z]) => Math.hypot(x - there.x, z - there.z) < 135).length).toBeGreaterThan(60);
 });
+test('nikt nie wchodzi w stojący tramwaj', () => {
+  const inside = (on: boolean) => {
+    const { people, drawn } = setup(), axis = Array.from({ length: 22 }, (_, i): [number, number] => [752 + i * 1.5, -70 + i * 0.6]); let hits = 0;
+    if (on) people.avoid = (x, z) => { let d = 2.4, a = 0, b = 0; for (const [p, q] of axis) { const e = Math.hypot(x - p, z - q); if (e < d) { d = e; a = x - p; b = z - q; } } return d < 2.4 ? { x: a / (d || 1), z: b / (d || 1), d } : null; };
+    for (let i = 0; i < 1800; i++) { people.update(0.05, eye, eye, []); if (i > 200) for (const [p, [x, z]] of drawn) if ((p.clip === 'walk' || p.clip === 'stroll') && axis.some(([a, b]) => Math.hypot(a - x, b - z) < 1.15)) hits++; }
+    return hits;
+  };
+  expect(inside(false)).toBeGreaterThan(50); expect(inside(true)).toBe(0);
+});

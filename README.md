@@ -21,7 +21,7 @@ npm run build    # production site in dist/
 | `W A S D` | move |
 | mouse | look around |
 | `Shift` | go faster |
-| `E` | get on or off a bike or a river boat, sit down or stand up |
+| `E` | get on or off a bike, tram or river boat, sit down or stand up |
 | `B` | bicycle bell |
 | `T` | walk by itself |
 | `C` | third-person view |
