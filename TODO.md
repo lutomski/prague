@@ -8,8 +8,7 @@ się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 Kolejka, każdy punkt osobnym PR:
 
 1. Wirtualny spacer po Pradze. Decyzje i pakiety: `docs/virtual-walk-design.md`, badania: `docs/research/`.
-   Zrobione: historie przy miejscach (pakiet 1). Dalej po kolei:
-   - ślady w bruku i na murze: Ściana Lennona, 28 krzyży, południk, dwie tarcze zegara katedry;
+   Zrobione: historie przy miejscach (pakiet 1), ślady w bruku i na murze (pakiet 2). Dalej po kolei:
    - jedna trasa „Od Orloja pod Ścianę Lennona”;
    - pełna godzina pod Orlojem;
    - wschodnia strona Rynku;
@@ -17,6 +16,9 @@ Kolejka, każdy punkt osobnym PR:
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
 ## Nie blokuje
+
+- **Ślady** (`src/landmarks/traces.ts`): malunki na Ścianie Lennona są własne, rysowane w kodzie, nie kopie prawdziwych.
+  Rozstaw krzyży i ustawienie tablicy południka są przybliżone, bo źródła ich nie podają.
 
 - **Historie** (`src/story/`, `src/ui/tale.ts`): miejsce, zasięg i cel wzroku każdej są ustawione ręcznie, a test
   pilnuje, że cel widać i że da się tam dojść. W grze zawsze jest lato, więc Orloj zawsze pokazuje godzinę mniej.
@@ -55,10 +57,10 @@ Kolejka, każdy punkt osobnym PR:
 - **Posągi na moście Karola.** Miejsca i liczba grup są z mapy, ale figura to jeden skan powielony
   z różną skalą. Prawdziwe grupy wymagają osobnych modeli. Plik: `src/life/props.ts`.
 
-- **Dojście na Hradczany.** Dziedziniec katedry nie ma pieszego połączenia z miastem, bo przejścia
-  prowadzą bramami budynków, a bryły są pełne. Wchodzi się tylko z menu; tryb spaceru pokazuje tam
-  komunikat. Potrzebne otwory w `src/physics/collision.ts` i `src/world/buildings.ts` dla dróg
-  z `tunnel=building_passage`. Weryfikacja: `tests/autoWalk.test.ts` ze startem przy katedrze.
+- **Dojście na Hradczany.** Trasa z Rynku dochodzi już do (-697, -386), tuż za skrzydłem pałacu. Na dziedziniec
+  brakuje jednego przejścia: Byczych schodów (Býčí schodiště), ok. 13 m przez budynek. Do tego czasu wchodzi się
+  z menu. Potrzebny otwór w `src/physics/collision.ts` i `src/world/buildings.ts` dla tej drogi (`tn` w danych).
+  Weryfikacja: zdjąć `menuOnly` z historii o zegarze katedry, `tests/story.test.ts` przejdzie całą drogę.
 - **Drobiazgi z recenzji.** Brak komunikatu po utracie kontekstu WebGL (`src/main.ts`); puszczenie `W`
   przy trzymanym Cmd może zostawić ruch (`src/player/input.ts`); każde zsiadanie tworzy nową geometrię
   roweru (`src/main.ts`, `dismount`); na dachy niskich domów na skarpie da się wejść od góry
