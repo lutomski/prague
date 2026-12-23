@@ -8,10 +8,10 @@ import { N8AOPass } from 'n8ao';
 
 /** Ostatni krok jak w aparacie: ekspozycja, krzywa filmowa, lekkie ciepło, winieta i ziarno. */
 const GRADE = {
-  name: 'Kolor', uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uT: { value: 0 } },
+  name: 'Kolor', uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uWarm: { value: 1 }, uT: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: /* glsl */ `
-    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uExp, uT;
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uExp, uWarm, uT;
     vec3 agxFit(vec3 x) { vec3 a = x * x, b = a * a; return 15.5 * b * a - 40.14 * b * x + 31.96 * b - 6.868 * a * x + 0.4298 * a + 0.1191 * x - 0.00232; }
     vec3 agx(vec3 v) {
       const mat3 m = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
@@ -29,7 +29,7 @@ const GRADE = {
       c = max(c, 0.0) * uExp;
       vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.42;
       c = agx(c);
-      c *= mix(vec3(0.985, 0.995, 1.02), vec3(1.025, 1.0, 0.965), smoothstep(0.1, 0.75, dot(c, vec3(0.333))));
+      c *= mix(vec3(0.985, 0.995, 1.02), vec3(1.025, 1.0, 0.965), uWarm * smoothstep(0.1, 0.75, dot(c, vec3(0.333))));
       // AgX zwraca wartości już zakodowane krzywą zbliżoną do sRGB.
       gl_FragColor = vec4(c + (h(vUv) - 0.5) * 0.012, 1.0);
     }`,
@@ -48,7 +48,6 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const glow = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.13, 0.7, 1.5);
   if (bloom) comp.addPass(glow);
   const grade = new ShaderPass(GRADE);
-  grade.uniforms.uExp.value = 1.25;
   comp.addPass(grade);
   if (ao) comp.addPass(new SMAAPass());
   return {

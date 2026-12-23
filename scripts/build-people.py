@@ -1,4 +1,5 @@
 """Blender: postacie Rocketbox -> zwarte siatki, macierze kości na klatkę i atlasy tekstur.
+Pozy z parasolem i na rowerze powstają tutaj, z kinematyki odwrotnej.
 Uruchomienie: blender -b --factory-startup -P scripts/build-people.py"""
 import bpy, json, os, re, numpy as np
 from mathutils import Matrix, Vector
@@ -50,8 +51,62 @@ for g in 'mf':
         clips[g, k] = (fr, rest, idx)
         print('KLIP', g, k, cnt, len(idx), 'fps', bpy.context.scene.render.fps)
 
-def rot_axis(fr, i, names):
-    return {b: unscale(fr[b][i]) for b in names}
+# --- Pozy, których nie ma w nagraniach: dłoń na parasolu i jazda na rowerze. Układ Blendera: Z w górę, przód -Y, prawa strona -X.
+RIDER, CRANKS = 'Male_Adult_04', 24
+unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)
+def about(axis, a):
+    x, y, z = unit(axis); K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+def between(a, b):
+    a, b = unit(a), unit(b); v = np.cross(a, b); n = np.linalg.norm(v)
+    return np.eye(3) if n < 1e-7 else about(v, np.arctan2(n, a @ b))
+
+class Rig:
+    """Poza jako słownik macierzy świata; obrót kości zabiera ze sobą wszystkie jej dzieci."""
+    def __init__(self, pose, bones):
+        self.p = pose; self.kids = {b.name: [b.name] + [c.name for c in b.children_recursive if c.name in pose] for b in bones}
+    def at(self, n): return self.p[n][:3, 3].copy()
+    def turn(self, n, R):
+        o = self.at(n)
+        for k in self.kids[n]: self.p[k][:3, 3] = o + R @ (self.p[k][:3, 3] - o); self.p[k][:3, :3] = R @ self.p[k][:3, :3]
+    def shift(self, d):
+        for m in self.p.values(): m[:3, 3] += d
+    def reach(self, a, b, e, target, pole):
+        """Kończyna z dwóch kości sięga do celu; `pole` mówi, w którą stronę zgina się łokieć albo kolano."""
+        A, B, E = self.at(a), self.at(b), self.at(e); l1, l2 = np.linalg.norm(B - A), np.linalg.norm(E - B)
+        d = np.asarray(target) - A; D = min(np.linalg.norm(d), (l1 + l2) * 0.995); u = unit(d); q = np.asarray(pole, float); q = unit(q - u * (q @ u))
+        x = (l1 * l1 - l2 * l2 + D * D) / (2 * D); knee = A + u * x + q * np.sqrt(max(l1 * l1 - x * x, 0))
+        self.turn(a, between(B - A, knee - A)); self.turn(b, between(self.at(e) - self.at(b), A + u * D - self.at(b)))
+        return float(np.linalg.norm(self.at(e) - target))
+    def grip(self, side, across, d, curl):
+        """Ustawia dłoń (across: od małego palca do wskazującego, d: od nadgarstka do palców) i zaciska palce."""
+        h = f'Bip01 {side} Hand'; f = lambda n: f'Bip01 {side} Finger{n}'; sg = 1 if side == 'R' else -1
+        def basis(ac, dd): dd = unit(dd); ac = np.asarray(ac, float); ac = unit(ac - dd * (ac @ dd)); return np.column_stack([ac, dd, np.cross(ac, dd)])
+        self.turn(h, basis(across, d) @ basis(self.at(f(1)) - self.at(f(4)), self.at(f(2)) - self.at(h)).T)
+        palm = sg * np.cross(unit(across), unit(d)); axis = np.cross(d, palm)
+        for n in '1234':
+            for j, a in (('', 0.9), ('1', 1.25), ('2', 0.8)):
+                if f(n + j) in self.p: self.turn(f(n + j), about(axis, a * curl))
+        for j, a in (('', 0.35), ('1', 0.4), ('2', 0.5)):
+            if f('0' + j) in self.p: self.turn(f('0' + j), about(np.cross(unit(self.at(f('0' + j)) - self.at(h)), palm), a * curl))
+
+def hold_umbrella(rig, rest):
+    # Dłoń trzyma trzonek nieruchomo przed ramieniem, reszta ciała idzie.
+    sh = rest['Bip01 R UpperArm'][:3, 3]; k = sh[2] / 1.42; grip = np.array([sh[0] * 0.92, -0.27 * k, sh[2] - 0.23 * k])
+    ac, d = np.array([0, 0, 1.0]), unit([0.55, -0.83, 0]); palm = np.cross(ac, d)
+    miss = rig.reach('Bip01 R UpperArm', 'Bip01 R Forearm', 'Bip01 R Hand', grip - d * 0.085 * k - palm * 0.028 * k, [-0.45, 0.3, -1]); rig.grip('R', ac, d, 1)
+    return grip, miss
+
+def ride_bike(rig, rest, i):
+    # Wymiary z src/life/bike.ts, w układzie jeźdźca: siodło, korba 0.16 m, chwyty kierownicy.
+    rig.shift(np.array([0, 0.225, 1.03]) - rig.at('Bip01 Pelvis')); rig.turn('Bip01 Spine', about([1, 0, 0], 0.3)); rig.turn('Bip01 Neck', about([1, 0, 0], -0.22)); miss = 0; a = 2 * np.pi * i / CRANKS
+    for side, sx, ph in (('R', -1, 0), ('L', 1, np.pi)):
+        y, z = 0.03 - 0.16 * np.sin(a + ph), 0.29 + 0.16 * np.cos(a + ph)
+        foot = f'Bip01 {side} Foot'; tilt = 0.22 + 0.16 * np.sin(a + ph - 0.6)
+        miss = max(miss, rig.reach(f'Bip01 {side} Thigh', f'Bip01 {side} Calf', foot, [sx * 0.1, y + 0.095, z + 0.115 + 0.1 * np.sin(tilt)], [sx * 0.08, -1, 0.25]))
+        rig.turn(foot, about([1, 0, 0], tilt) @ unscale(rest[foot]) @ np.linalg.inv(unscale(rig.p[foot])))
+        ac, d = unit([-sx * 1.0, -1, 0]), unit([sx * 1.0, -1, -0.25])
+        miss = max(miss, rig.reach(f'Bip01 {side} UpperArm', f'Bip01 {side} Forearm', f'Bip01 {side} Hand', np.array([sx * 0.29, -0.1, 1.06]) - d * 0.08 + [0, 0, 0.035], [sx * 0.7, 0.2, -1])); rig.grip(side, ac, d, 0.85)
+    return miss
 
 manifest = {'clips': list(CLIPS), 'people': []}
 blob = bytearray()
@@ -74,9 +129,11 @@ for name in sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(S
     # Macierze skinowania na klatkę: obroty z animacji, długości kości z tej postaci.
     leg = lambda r: r['Bip01 Pelvis'][2, 3] - r['Bip01 L Foot'][2, 3]
     mats = []
-    for k in CLIPS:
-        fr, arest, idx = clips[g, k]; start = len(mats); feet = []; s = leg(rest) / leg(arest)
-        for f in idx:
+    for k in [*CLIPS, 'brolly', *(['ride'] if name == RIDER else [])]:
+        fr, arest, idx = clips[g, {'brolly': 'walk', 'ride': 'idle'}.get(k, k)]; miss = 0
+        if k == 'ride': idx = np.zeros(CRANKS, int)
+        start = len(mats); feet = []; s = leg(rest) / leg(arest)
+        for step, f in enumerate(idx):
             pose = {}
             for b in bones:
                 R = unscale(fr[b.name][f]) if b.name in fr else unscale(rest[b.name])
@@ -89,6 +146,8 @@ for name in sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(S
                     loc = np.linalg.inv(pr[:3, :3] / np.linalg.norm(pr[:3, :3], axis=0)) @ (rest[b.name][:3, 3] - pr[:3, 3])
                     M[:3, 3] = pp[:3, 3] + pp[:3, :3] @ loc
                 pose[b.name] = M
+            if k == 'brolly': hand, m = hold_umbrella(Rig(pose, bones), rest); miss = max(miss, m); entry['grip'] = [round(float(v), 3) for v in (C[:3, :3] @ hand)]
+            if k == 'ride': miss = max(miss, ride_bike(Rig(pose, bones), rest, step))
             row = []
             for b in bones:
                 Rr = np.eye(4); Rr[:3, :3] = unscale(rest[b.name]); Rr[:3, 3] = rest[b.name][:3, 3]
@@ -99,7 +158,9 @@ for name in sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(S
             v = [-(feet[(i + 1) % len(feet), j, 1] - feet[i, j, 1]) * 30 for i in range(len(feet)) for j in [int(np.argmin(feet[i, :, 0]))]]
             entry['clips'][k].append(round(float(np.median(v)), 3))
         # Najniższa stopa ma stać na ziemi jak w pozie spoczynkowej.
-        dy = float(feet[:, :, 0].min()) - float((C @ rest['Bip01 L Foot'])[1, 3])
+        dy = 0 if k == 'ride' else float(feet[:, :, 0].min()) - float((C @ rest['Bip01 L Foot'])[1, 3])
+        if k == 'brolly': entry['grip'][1] = round(entry['grip'][1] - dy, 3)
+        if miss > 0.03: print('NIE SIĘGA', name, k, round(miss, 3))
         for i in range(start, len(mats)): mats[i][:, 1, 3] -= dy
     mats = np.array(mats)
     entry['mats'] = put(mats.astype(np.float16)); entry['frames'] = len(mats)

@@ -27,7 +27,9 @@ npm run build    # production site in dist/
 | `C` | third-person view |
 | `P` | take a photo |
 | `M` | sound on or off |
-| `Esc` | places and settings |
+| `Esc` | places, weather and settings |
+
+Weather: sun, clouds, rain, fog or snow, chosen on the start screen or in the `Esc` menu.
 
 Low frame rate? Pick a lower quality in the `Esc` menu.
 
