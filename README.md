@@ -40,7 +40,7 @@ Everything needed to run is in the repository. To refresh the map data, run `npm
 then `npm run data:build`. Textures and models are built by `scripts/fetch-assets.ts`, `build-*.sh`
 and `build-*.py` (these need Blender and ffmpeg).
 
-Sources: © OpenStreetMap contributors (ODbL), ČÚZK DMR 5G (CC BY 4.0), Poly Haven (CC0),
+Sources: © OpenStreetMap contributors (ODbL), ČÚZK DMR 5G (CC BY 4.0), Poly Haven (CC0), Barlow typeface (OFL),
 Microsoft Rocketbox (MIT).
 
 Current state, known simplifications and pitfalls: [TODO.md](TODO.md) (in Polish).

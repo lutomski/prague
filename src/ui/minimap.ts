@@ -3,8 +3,8 @@ import { unpack } from '../data/geo.ts';
 
 /** Okrągła mapka obracająca się z kierunkiem patrzenia. */
 export class Minimap {
-  private readonly map = document.createElement('canvas'); private readonly g: CanvasRenderingContext2D; private readonly size: number;
-  private readonly x0 = -1150; private readonly z0 = -820; private readonly k = 2;
+  readonly map = document.createElement('canvas'); private readonly g: CanvasRenderingContext2D; private readonly size: number;
+  readonly box = { x: -1150, z: -820, w: 2230, h: 1300 }; private readonly x0 = -1150; private readonly z0 = -820; private readonly k = 2;
   constructor(canvas: HTMLCanvasElement, city: CityData) {
     const dpr = Math.min(2, devicePixelRatio), m = this.map; this.size = canvas.clientWidth || 168; canvas.width = canvas.height = this.size * dpr; this.g = canvas.getContext('2d')!; this.g.scale(dpr, dpr);
     m.width = 2230 * this.k; m.height = 1300 * this.k; const g = m.getContext('2d')!; g.scale(this.k, this.k); g.translate(-this.x0, -this.z0);

@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Spokojny spacer albo przejażdżka rowerem po centrum Pragi w 3D, zbudowanym z danych mapowych." />
     <title>Praga: spokojny spacer w 3D</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231b2636'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23d9ae52' stroke-width='2'/%3E%3Cpath d='M16 16V7M16 16l5 4' stroke='%23d9ae52' stroke-width='2'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/src/ui/style.css" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23b3171d'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cpath d='M16 16V7M16 16l5 4' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/ui/smalt.css" />
   </head>
   <body>
     <canvas id="view" tabindex="0" aria-label="Widok Pragi w 3D"></canvas>
@@ -17,16 +17,14 @@
       <canvas class="map" id="map" aria-hidden="true"></canvas>
       <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© autorzy OpenStreetMap, teren © ČÚZK</a>
     </div>
-    <aside class="menu" id="menu" hidden></aside>
+    <section class="menu" id="menu" role="dialog" aria-label="Mapa i ustawienia" hidden></section>
     <main class="start" id="start">
-      <h1>Praga</h1>
-      <p class="lead">Spokojny spacer od Rynku Staromiejskiego przez most Karola na Malą Stranę. Bez celu i bez pośpiechu.</p>
-      <div class="actions" id="actions"><div class="load" role="status"><i id="bar"></i><span id="status">Wczytuję mapę…</span></div></div>
-      <ul class="keys">
-        <li><kbd>W A S D</kbd>ruch</li><li><kbd>mysz</kbd>rozglądanie</li><li><kbd>Shift</kbd>szybciej</li><li><kbd>E</kbd>rower, tramwaj, statek, krzesło</li><li><kbd>T</kbd>spacer bez sterowania</li><li><kbd>C</kbd>widok zza pleców</li><li><kbd>P</kbd>zdjęcie</li><li><kbd>M</kbd>dźwięk</li><li><kbd>Esc</kbd>miejsca, pogoda, pora dnia</li>
-      </ul>
-      <p class="credits">Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© autorzy OpenStreetMap</a>. Rzeźba terenu: ČÚZK, DMR 5G (CC BY 4.0). Materiały i modele: Poly Haven (CC0). Postacie: Microsoft Rocketbox (MIT).</p>
+      <header class="plate red sign"><h1 lang="cs">Praha</h1><p lang="cs">Staré Město, Praha 1</p></header>
+      <div class="actions" id="actions"><div class="plate white load" role="status"><span id="status">Wczytuję mapę…</span><i id="bar"></i></div></div>
     </main>
+    <footer class="strip" id="strip">
+      <p class="credits">Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© autorzy OpenStreetMap</a>. Rzeźba terenu: ČÚZK, DMR 5G (CC BY 4.0). Materiały i modele: Poly Haven (CC0). Postacie: Microsoft Rocketbox (MIT). Krój pisma: Barlow (OFL).</p>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
