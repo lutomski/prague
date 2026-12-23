@@ -52,7 +52,7 @@ export class People {
     const g = this.graph, r = this.r; w.spot = null; w.back = w.watching = false; w.stuck = 0;
     for (let k = 0; k < 90; k++) {
       const i = Math.floor(r() * g.edges.length), e = g.edges[i], p = g.point(e, 0.5, 0), d = Math.hypot(p.x - eye.x, p.z - eye.z);
-      if (d < 3 || d > REACH - 4 || (!anywhere && !this.hidden(eye, p.x, p.z)) || r() > (e.kind === 'ped' ? 1 : 0.35)) continue;
+      if (!e.open || e.cross || d < 3 || d > REACH - 4 || (!anywhere && !this.hidden(eye, p.x, p.z)) || r() > (e.kind === 'ped' ? 1 : 0.35)) continue;
       w.edge = i; w.dir = r() < 0.5 ? 1 : -1; w.t = r(); w.off = r() * 2 - 1;
       w.who = this.fresh(w); w.gait = r() < 0.55 ? 'stroll' : 'walk'; w.clip = w.gait; w.fade = 0; w.habit = new Habit(r); w.speed = this.crowd.pace(w.who, w.clip as 'walk') * (0.95 + r() * 0.2);
       const q = g.point(e, w.t, 0); if (!anywhere && !this.hidden(eye, q.x, q.z)) continue; w.x = q.x; w.z = q.z; w.y = this.world.groundAt(q.x, q.z, q.y + 0.5);
@@ -122,7 +122,7 @@ export class People {
     });
   }
   private rejoin(w: Walker) {
-    const g = this.graph; let best = 1e9; g.edges.forEach((e, i) => { if (e.kind !== 'ped') return; for (const t of [0.15, 0.5, 0.85]) { const p = g.point(e, t, 0), d = Math.hypot(p.x - w.x, p.z - w.z) + (Math.abs(p.y - w.y) > 2 ? 40 : 0); if (d < best) { best = d; w.edge = i; w.t = t; } } }); w.dir = this.r() < 0.5 ? 1 : -1;
+    const g = this.graph; let best = 1e9; g.edges.forEach((e, i) => { if (e.kind !== 'ped' || !e.open) return; for (const t of [0.15, 0.5, 0.85]) { const p = g.point(e, t, 0), d = Math.hypot(p.x - w.x, p.z - w.z) + (Math.abs(p.y - w.y) > 2 ? 40 : 0); if (d < best) { best = d; w.edge = i; w.t = t; } } }); w.dir = this.r() < 0.5 ? 1 : -1;
   }
   /** Droga na miejsce i z powrotem na przełaj przez plac, z obchodzeniem przeszkód. */
   private audience(w: Walker, i: number, dt: number, player: { x: number; z: number }) {

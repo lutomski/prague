@@ -15,11 +15,11 @@ test('żadna trasa nie przecina budynku ani wody, także na skraju swojej szerok
 test('spacer nigdy nie utyka i zawraca tylko w ślepej uliczce', () => {
   const r = rng(1);
   for (let k = 0; k < 40; k++) {
-    let e = Math.floor(r() * g.edges.length), dir: 1 | -1 = 1;
+    let e = 0, dir: 1 | -1 = 1; do e = Math.floor(r() * g.edges.length); while (!g.edges[e].open);
     for (let i = 0; i < 200; i++) {
       const n = g.next(e, dir, r), node = dir > 0 ? g.edges[e].b : g.edges[e].a;
       expect(n.dir > 0 ? g.edges[n.edge].a : g.edges[n.edge].b).toBe(node);
-      if (n.edge === e) expect(g.nodes[node].edges.length).toBe(1);
+      expect(g.edges[n.edge].open).toBe(true); if (n.edge === e) expect(g.nodes[node].edges.filter((i) => g.edges[i].open).length).toBe(1);
       e = n.edge; dir = n.dir;
     }
   }
@@ -32,4 +32,9 @@ test('trasa z Rynku na Malą Stranę prowadzi przez most Karola', () => {
 test('z mostu na Malą Stranę idzie się przez bramę między wieżami, a nie tyłami', () => {
   const r = g.route([-270, -40], [-330, -54], world.groundAt(-270, -40, 1e9)); expect(r.length).toBeGreaterThan(2);
   expect(r.some((p) => p.x < -291 && p.x > -302 && Math.abs(p.z + 47.6) < 2.5)).toBe(true); expect(Math.min(...r.map((p) => p.z))).toBeGreaterThan(-62);
+});
+
+test('przechodnie mają chodniki po obu stronach torów i przejścia między nimi', () => {
+  const cross = g.edges.filter((e) => e.cross && e.open); expect(cross.length).toBeGreaterThan(150);
+  for (const e of g.edges) if (e.rails) expect(e.open).toBe(false);
 });

@@ -48,7 +48,9 @@ Kolejka, każdy punkt osobnym PR:
   historie miejsc. `Esc` nie zawsze może przejąć kursor (ograniczenie przeglądarki), dlatego mysz rozgląda się
   także bez przejęcia; kliknięcie w widok przejmuje kursor na stałe.
 
-- **Dźwięk** (`src/audio/`, `public/audio/`): nagrania i muzyka z ElevenLabs, wybór wersji i obróbka w `scripts/sounds.json`
+- **Piesi i tory.** `WalkGraph.pavements` dzieli sieć: przechodnie chodzą po odcinkach `open` (chodniki, deptaki, przejścia, uliczki bez chodnika), nigdy wzdłuż torów (`rails`). Przejścia pochodzą z OSM (`cr` w `prague.json`, 2 = malowane pasy, rysuje je `src/world/zebra.ts`). Gracz i trasa z przewodnikiem korzystają z pełnej sieci.
+
+**Dźwięk** (`src/audio/`, `public/audio/`): nagrania i muzyka z ElevenLabs, wybór wersji i obróbka w `scripts/sounds.json`
   oraz `scripts/build-sounds.py`. Surowe pliki leżą tylko lokalnie w `.cache/sounds`, można je pobrać ponownie po numerach
   z listy. Wersje wybrane pomiarem i ze spektrogramów, nie na słuch. Głośności: `levels` w `src/audio/mix.ts`.
 

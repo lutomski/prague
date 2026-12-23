@@ -10,6 +10,7 @@ import { seen } from '../src/world/parts.ts';
 import type { View } from '../src/world/parts.ts';
 import { Terrain } from '../src/world/terrain.ts';
 import { city } from './helpers.ts';
+import { Tracks } from '../src/life/tracks.ts';
 
 let world: CollisionWorld, graph: WalkGraph;
 beforeAll(() => { const t = new Terrain(city.terrain), d = createDecks(city, t); world = new CollisionWorld(city, t, d); graph = new WalkGraph(city, world); });
@@ -84,3 +85,15 @@ test('przed pokazem przechodnie schodzą się pod Orloj, patrzą na zegar i po p
   for (const p of crowd) { for (const q of crowd) if (q !== p) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(0.45); }
   people.gather = null; run(900); expect(close()).toHaveLength(0); expect(jumps).toBe(0);
 }, 20000);
+
+/** Najbliższe przejście dla pieszych. */
+const crossings = city.roads.filter((r) => r.cr).map((r) => Array.from({ length: r.p.length / 2 }, (_, i): P2 => [r.p[i * 2] / 10, r.p[i * 2 + 1] / 10]));
+const toCrossing = (x: number, z: number) => { let b = 1e9; for (const l of crossings) for (let i = 0; i + 1 < l.length; i++) { const [a, c] = [l[i], l[i + 1]], dx = c[0] - a[0], dz = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); b = Math.min(b, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return b; };
+test('na tory wchodzi się tylko na przejściach dla pieszych', () => {
+  const tracks = new Tracks(city), wrong: string[] = []; let onRails = 0, crossed = 0;
+  for (const at of [[-520, -120], [440, -20], [-430, -330]] as P2[]) {
+    const { people, drawn } = setup(), here = { ...eye, x: at[0], z: at[1] };
+    for (let i = 0; i < 1500; i++) { people.update(0.08, here, here, []); if (i > 60 && i % 5 === 0) for (const [x, z] of drawn.values()) if (tracks.distance(x, z) < 1.2) { onRails++; if (toCrossing(x, z) < 3.5) crossed++; else if (wrong.length < 12) wrong.push(`${x.toFixed(0)},${z.toFixed(0)}`); } }
+  }
+  expect(crossings.length).toBeGreaterThan(150); expect(crossed).toBeGreaterThan(20); expect({ poza: onRails - crossed, wrong }).toEqual({ poza: 0, wrong: [] });
+}, 40000);

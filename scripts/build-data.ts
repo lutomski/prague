@@ -304,7 +304,7 @@ for (const e of core) {
   const k: Road['k'] = t.highway === 'steps' ? 'steps' : veh ? 'road' : t.highway === 'pedestrian' ? 'ped' : 'foot';
   const p = pts(e.geometry);
   if (p.length < 2) continue;
-  roads.push({ k, w: num(t.width) ?? veh ?? (k === 'ped' ? 6 : 2.2), p: flat(p), ...(t.name && { n: t.name }), ...(t.bridge && t.bridge !== 'no' && { br: 1 as const }), ...(t.tunnel && { tn: 1 as const }) });
+  roads.push({ k, w: num(t.width) ?? veh ?? (k === 'ped' ? 6 : 2.2), p: flat(p), ...(t.name && { n: t.name }), ...(t.bridge && t.bridge !== 'no' && { br: 1 as const }), ...(t.tunnel && { tn: 1 as const }), ...(k === 'foot' && /^(crossing|traffic_island)$/.test(t.footway ?? '') && { cr: (/^(zebra|yes)$/.test(t['crossing:markings'] ?? '') || t.crossing === 'zebra' ? 2 : 1) as 1 | 2 }) });
 }
 
 // Balustrady mostów są w OSM murami na poziomie wody; mosty budujemy osobno.
