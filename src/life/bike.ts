@@ -42,6 +42,8 @@ export class RidingBike {
     this.crank = mk(merge([part(new THREE.BoxGeometry(0.02, 0.32, 0.025), '#9a9da3', {}), part(new THREE.BoxGeometry(0.1, 0.02, 0.08), '#1c1c1f', { p: [0.09, 0.16, 0] }), part(new THREE.BoxGeometry(0.1, 0.02, 0.08), '#1c1c1f', { p: [-0.09, -0.16, 0] })])); this.crank.position.set(0, 0.29, 0.03);
     this.wheels = [f, b]; this.object.add(mk(frame(COLORS[0])), this.fork, b, this.crank); this.object.rotation.order = 'YXZ'; this.object.visible = false;
   }
+  /** Ułamek obrotu korby 0..1, wspólny dla pedałów i nóg. */
+  static turn(travelled: number) { const t = travelled / R / 2.4 / (Math.PI * 2); return t - Math.floor(t); }
   update(x: number, y: number, z: number, yaw: number, lean: number, travelled: number, steering: number) {
     this.object.position.set(x, y, z); this.object.rotation.set(0, yaw, lean);
     for (const w of this.wheels) w.rotation.x = -travelled / R;

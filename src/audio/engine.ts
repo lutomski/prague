@@ -1,7 +1,7 @@
 import { fade, loudness } from './mix.ts';
 
 /** Cały dźwięk powstaje na żywo w Web Audio: szumy, dzwony, kroki i spokojna muzyka. */
-export interface Hear { crowd: number; river: number; trees: number; tram: number; busker: number; moving: number; bike: boolean; travelled: number }
+export interface Hear { crowd: number; river: number; trees: number; tram: number; busker: number; moving: number; bike: boolean; travelled: number; rain: number; snow: number }
 export class Sound {
   muted = false;
   private ctx: AudioContext | null = null; private master!: GainNode; private wet!: ConvolverNode;
@@ -19,7 +19,7 @@ export class Sound {
     for (let i = 0; i < 4000; i++) { const k = i / 4000; d[d.length - 4000 + i] = d[d.length - 4000 + i] * (1 - k) + d[i] * k; }
     const ir = c.createBuffer(2, c.sampleRate * 2.4, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.exp((-i / c.sampleRate) * 2.8) * 0.35; }
     this.wet = c.createConvolver(); this.wet.buffer = ir; this.wet.connect(this.master);
-    this.layer('river', 480, 0.6, 1); this.layer('trees', 3200, 0.4, 1.4); this.layer('air', 220, 0.5, 0.5); this.bed.air.gain.value = 0.08; this.layer('tram', 140, 1.2, 0.8); this.layer('wheel', 1500, 0.8, 1.2);
+    this.layer('river', 480, 0.6, 1); this.layer('trees', 3200, 0.4, 1.4); this.layer('air', 220, 0.5, 0.5); this.bed.air.gain.value = 0.08; this.layer('tram', 140, 1.2, 0.8); this.layer('wheel', 1500, 0.8, 1.2); this.layer('rain', 2300, 0.35, 1.7); this.layer('drops', 5200, 0.9, 2);
     // Gwar: kilka pasm o częstotliwościach mowy, każde faluje w innym rytmie.
     const crowd = c.createGain(); crowd.gain.value = 0; crowd.connect(this.master); crowd.connect(this.wet); this.bed.crowd = crowd;
     for (let i = 0; i < 9; i++) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8 + i * 0.09; f.type = 'bandpass'; f.frequency.value = 240 + i * 170; f.Q.value = 7; g.gain.value = 0.32; l.frequency.value = 1.7 + i * 0.61; lg.gain.value = 0.28; l.connect(lg).connect(g.gain); s.connect(f).connect(g).connect(crowd); s.start(0, i * 0.4); l.start(); }
@@ -40,10 +40,11 @@ export class Sound {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     const t = c.currentTime, set = (n: string, v: number) => this.bed[n].gain.setTargetAtTime(v, t, 0.4);
     set('crowd', 0.05 + h.crowd * 0.5); set('river', h.river * 0.5); set('trees', h.trees * 0.16); set('tram', loudness(h.tram, 70) * 1.3); set('wheel', h.bike ? Math.min(1, h.moving / 7) * 0.14 : 0);
+    set('rain', h.rain * 0.3); set('drops', h.rain * 0.16);
     // Kroki na bruku co 0.72 m, na rowerze cykanie piasty.
     const every = h.bike ? 0.55 : 0.72, s = Math.floor(h.travelled / every);
-    if (s !== this.step) { this.step = s; if (h.moving > 0.3) { if (h.bike) this.tick(3400, 0.035, 0.012); else { this.tick(210 + Math.random() * 60, 0.75, 0.07); this.tick(1900 + Math.random() * 500, 0.1, 0.035); } } }
-    if (t > this.nextBird) { this.nextBird = t + 1.2 + Math.random() * 5; const v = 0.008 + h.trees * 0.03, f = 2600 + Math.random() * 1500; for (let i = 0, n = 2 + Math.floor(Math.random() * 5); i < n; i++) this.tone(f * (1 + Math.sin(i * 2.1) * 0.13), t + i * 0.11, 0.09, v, 'sine', 0.7, 0.015); }
+    if (s !== this.step) { this.step = s; if (h.moving > 0.3) { if (h.bike) this.tick(3400, 0.035, 0.012); else if (h.snow > 0.5) { this.tick(900 + Math.random() * 250, 0.3, 0.13); this.tick(2600 + Math.random() * 500, 0.07, 0.1); } else { this.tick(210 + Math.random() * 60, 0.75, 0.07); this.tick(1900 + Math.random() * 500, 0.1, 0.035); } } }
+    if (t > this.nextBird) { this.nextBird = t + 1.2 + Math.random() * 5; const v = (0.008 + h.trees * 0.03) * (1 - h.rain * 0.9) * (1 - h.snow * 0.6) + 0.0001, f = 2600 + Math.random() * 1500; for (let i = 0, n = 2 + Math.floor(Math.random() * 5); i < n; i++) this.tone(f * (1 + Math.sin(i * 2.1) * 0.13), t + i * 0.11, 0.09, v, 'sine', 0.7, 0.015); }
     // Muzyka w tle: rozłożone akordy fortepianowe, dużo ciszy.
     if (t > this.nextNote) {
       const ch = [[0, 4, 7, 11, 14], [-3, 0, 4, 7, 12], [-7, -3, 0, 4, 9], [-5, -1, 2, 5, 9]][Math.floor(this.bar / 2) % 4], base = 261.63;

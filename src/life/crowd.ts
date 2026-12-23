@@ -4,10 +4,12 @@ import type { View } from '../world/parts.ts';
 
 /** Rysuje setki animowanych postaci: pozy kości leżą w teksturze, skórowanie liczy karta graficzna. */
 interface Lod { n: number; i: number; pos: number; nor: number; uv: number; si: number; sw: number; idx: number }
-interface Person { name: string; bones: number; frames: number; mats: number; height: number; clips: Record<string, number[]>; lods: Lod[] }
-export type Clip = 'walk' | 'stroll' | 'idle' | 'look' | 'sit';
-export interface Pose { who: number; x: number; y: number; z: number; yaw: number; lean?: number; clip: Clip; /** klatka w klipie, z ułamkiem */ frame: number; scale: number; shade: number }
-const CAP = 48, NEAR = 10, FAR = 130;
+interface Person { name: string; bones: number; frames: number; mats: number; height: number; clips: Record<string, number[]>; /** punkt chwytu parasola w układzie postaci */ grip: number[]; lods: Lod[] }
+export type Clip = 'walk' | 'stroll' | 'idle' | 'look' | 'sit' | 'brolly' | 'ride';
+export interface Pose { who: number; x: number; y: number; z: number; yaw: number; lean?: number; clip: Clip; /** klatka w klipie, z ułamkiem */ frame: number; scale: number; shade: number; /** 0..1: jak wysoko ręka podniosła parasol */ raise?: number }
+const CAP = 48, NEAR = 10;
+/** Dalej nikt nie jest rysowany; ostatnie metry to płynne zanikanie. */
+export const FAR = 130;
 
 const VERT = /* glsl */ `
   attribute vec4 skinI, skinW, aAnim; uniform highp sampler2D uBones; varying float vShade;
@@ -24,7 +26,9 @@ function skinned(m: THREE.Material, bones: THREE.Texture) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${VERT}`)
       .replace('#include <beginnormal_vertex>', 'mat4 bm = boneAt(int(aAnim.x)) * (1.0 - aAnim.z) + boneAt(int(aAnim.y)) * aAnim.z; vec3 objectNormal = mat3(bm) * normal; vShade = aAnim.w;')
       .replace('#include <begin_vertex>', `${m instanceof THREE.MeshDepthMaterial ? 'mat4 bm = boneAt(int(aAnim.x));' : ''} vec3 transformed = (bm * vec4(position * 4.095875, 1.0)).xyz;`);
-    if (!(m instanceof THREE.MeshDepthMaterial)) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade;').replace('#include <map_fragment>', '#include <map_fragment>\n// Ubrania lekko różnią się odcieniem, głowy zostają bez zmian.\nif (vMapUv.x < 0.667) diffuseColor.rgb *= mix(vec3(0.72, 0.78, 0.9), vec3(1.12, 1.05, 0.95), vShade);');
+    if (!(m instanceof THREE.MeshDepthMaterial)) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+// Na granicy zasięgu postać rozpływa się w drobnym rastrze, zamiast nagle zniknąć.
+if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < smoothstep(${(FAR - 16).toFixed(1)}, ${(FAR - 1).toFixed(1)}, length(vViewPosition))) discard;`).replace('#include <map_fragment>', '#include <map_fragment>\n// Ubrania lekko różnią się odcieniem, głowy zostają bez zmian.\nif (vMapUv.x < 0.667) diffuseColor.rgb *= mix(vec3(0.72, 0.78, 0.9), vec3(1.12, 1.05, 0.95), vShade);');
   };
   m.customProgramCacheKey = () => `tłum${m.type}`;
   return m;
@@ -74,7 +78,12 @@ export class Crowd {
     if (t.n >= CAP) return;
     const [start, len] = this.people[o.who].clips[o.clip], f = ((o.frame % len) + len) % len, a = Math.floor(f);
     this.m.compose(this.p.set(o.x, o.y, o.z), this.q.setFromEuler(this.e.set(0, o.yaw, o.lean ?? 0)), this.s.setScalar(o.scale));
-    t.mesh.setMatrixAt(t.n, this.m); t.anim.setXYZW(t.n, start + a, start + ((a + 1) % len), f - a, o.shade); t.n++;
+    t.mesh.setMatrixAt(t.n, this.m); if (o.raise) {
+      // Ręka z parasolem: przejście między zwykłym chodem a tą samą chwilą kroku z uniesioną dłonią.
+      const [s2, l2] = this.people[o.who].clips.brolly, b = s2 + (Math.floor((f / len) * l2) % l2), next = s2 + (Math.floor((f / len) * l2 + 1) % l2);
+      if (o.raise >= 1) t.anim.setXYZW(t.n, b, next, ((f / len) * l2) % 1, o.shade); else t.anim.setXYZW(t.n, start + a, b, o.raise, o.shade);
+    } else t.anim.setXYZW(t.n, start + a, start + ((a + 1) % len), f - a, o.shade);
+    t.n++;
   }
   end() { for (const l of this.meshes) for (const m of l) { m.mesh.count = m.n; m.mesh.visible = m.n > 0; if (m.n) { m.mesh.instanceMatrix.needsUpdate = true; m.anim.needsUpdate = true; } } }
   /** Prędkość, przy której stopy w klipie nie ślizgają się po ziemi. */

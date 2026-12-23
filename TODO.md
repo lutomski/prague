@@ -2,15 +2,20 @@
 
 ## Gdzie jesteśmy
 
-Gra działa w całości: miasto, ruch pieszo i rowerem, ludzie, tramwaje, rzeka, dźwięk, menu.
-Katalog nie jest jeszcze repozytorium git; nic nie zostało wydane.
-Projekt i plan: `docs/superpowers/`.
+Gra działa w całości i jest opublikowana: https://lutomski.github.io/prague/ (GitHub Pages, publikuje
+się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 
-## Blokuje wdrożenie
+Kolejka, każdy punkt osobnym PR:
 
-- **Hosting.** Wybrać miejsce na statyczne `dist/`. Pliki tekstur są duże, więc serwer musi
-  wysyłać długie `Cache-Control` i kompresję dla `prague.json`. Weryfikacja: `npm run preview`,
-  potem wejście z innego komputera.
+1. Wybór pogody i nowa powierzchnia rzeki (`src/world/weather.ts`, `wetness.ts`, `water.ts`).
+2. Ludzie: bliskie plany, ubrania do pogody, więcej różnych postaci (`scripts/build-people.py`).
+3. Pora dnia: wybór i sama płynąca doba, noc z latarniami, ruch ludzi i pojazdów zależny od godziny.
+4. Restauracje i kawiarnie z mapy, siadanie na krześle w ogródku.
+5. Komunikacja miejska jak w Pradze: tramwaje, linie, przystanki.
+6. Najważniejsze zabytki dopracowane w szczegółach (Orloj, Týn, św. Mikołaj, wieże mostowe, katedra),
+   ładniejsze zwykłe budynki i ogólna jakość obrazu, przy zachowaniu dużej płynności. Najpierw profil
+   klatki, potem decyzja, czy wystarczy Three.js z własnymi shaderami, czy potrzebne WebGPU
+   lub inny sposób rysowania.
 
 ## Nie blokuje
 
@@ -45,6 +50,10 @@ Projekt i plan: `docs/superpowers/`.
 - Części budynków w OSM bywają zawieszone nad niczym. Reguły są w `scripts/build-data.ts`
   (`MIN_FIX`, `SKIP`), a pilnuje ich `tests/data.test.ts`.
 
+- Shader rzeki podmienia `main()` w dodatku `Water` z Three.js; po aktualizacji biblioteki obejrzeć rzekę.
+- Materiał dodany do sceny po starcie nie moknie i nie zbiera śniegu, dopóki nie przejdzie przez
+  `weatherProof` (`src/world/wetness.ts`).
+
 ## Do przemyślenia
 
-- Sterowanie dotykowe, inne pory dnia, wersja z cięższymi modelami zabytków.
+- Sterowanie dotykowe, wersja z cięższymi modelami zabytków.

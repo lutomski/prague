@@ -6,6 +6,7 @@ import type { Terrain } from './terrain.ts';
 import { leafTexture } from './textures.ts';
 import type { TextureSet } from './textures.ts';
 import { Tiles } from './builder.ts';
+import { SURFACE } from './wetness.ts';
 
 export interface TreeSpot { x: number; z: number; s: number; k: number }
 /** Drzewa z mapy oraz dosadzone w lasach i parkach, zawsze te same. */
@@ -73,12 +74,12 @@ export function createVegetation(city: CityData, terrain: Terrain, scans: Textur
   const object = new THREE.Group(), r = rng(99), tex = leafTexture(scans.leaves), time = { value: 0 };
   const leaf = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95, color: new THREE.Color(0.55, 0.62, 0.42) });
   leaf.onBeforeCompile = (s) => {
-    s.uniforms.uT = time;
+    s.uniforms.uT = time; s.uniforms.uGlow = SURFACE.uGlow;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wo = instanceMatrix[3]; float sw = sin(uT * 1.3 + wo.x * 0.21 + wo.z * 0.17 + position.y * 0.35) * 0.05 + sin(uT * 3.1 + position.x * 2.3 + wo.x) * 0.02;
       transformed.xz += sw * vec2(1.0, 0.6) * max(0.0, position.y - 2.0) * 0.4;`);
     // Karty liści świecą jednakowo z obu stron i przepuszczają trochę światła.
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); { vec3 eyeDir = normalize(vViewPosition); float back = dot(normal, eyeDir); if (back < 0.15) normal = normalize(normal + eyeDir * (0.15 - back)); } vec3 nonPerturbedNormal = normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.3, 0.32, 0.14);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); { vec3 eyeDir = normalize(vViewPosition); float back = dot(normal, eyeDir); if (back < 0.15) normal = normalize(normal + eyeDir * (0.15 - back)); } vec3 nonPerturbedNormal = normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.3, 0.32, 0.14) * uGlow;');
   };
   const bark = new THREE.MeshStandardMaterial({ color: '#b5a898', roughness: 1, map: scans.bark.map });
   const kinds = [0, 1, 2].map((k) => ({ hi: crown(r, 420, 2.9 + k * 0.35, 6.4 + k * 0.8, 2.3, 0.8), lo: crown(r, 34, 2.9 + k * 0.35, 6.4 + k * 0.8, 2.3, 1.85), t: trunk(r) }));
