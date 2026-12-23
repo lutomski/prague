@@ -53,6 +53,9 @@ Kolejka, każdy punkt osobnym PR:
   szalikami i torbami z `src/life/wear.ts`: liczone na procesorze z tych samych macierzy kości. Letnich kurtek nie ma. Wypalanie trwa około 2,5 minuty:
   `node scripts/fetch-assets.ts` (1,4 GB do `.cache`), Blender, potem `cwebp -resize 1344 896` z `.cache/people_png`.
 
+- **Drzewa zimą** (`src/world/twigs.ts`, `src/world/vegetation.ts`): w śniegu shader podmienia liście na jedną wspólną
+  kartę gałązek, więc z bliska widać powtórzenia. Zimozielonych gatunków nie ma.
+
 - **Zabytki** (`src/landmarks/details.ts`, `src/landmarks/orloj.ts`): detal leży na bryłach z mapy i jest
   modelowany według zdjęć, ale uproszczony: figury są umowne, a herby na Staroměstskiej wieży mają tylko
   kolory. Bryły znajdowane są po numerze OpenStreetMap (`LANDMARKS`); po odświeżeniu danych pilnuje tego
