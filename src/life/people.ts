@@ -45,6 +45,9 @@ export class People {
     for (let i = 0; i < count; i++) { const w: Walker = { ...pose('walk'), edge: 0, dir: 1, t: 0, off: 0, speed: 1, friend: -1, dodge: 0, pause: 0, out: true, habit: new Habit(rng(9000 + i)), gait: 'walk', spot: null, back: false, stuck: 0, side: i % 2 ? 1 : -1, bag: i % 15 === 14 }; if (i % 3 === 1) w.friend = i - 1; this.walkers.push(w); this.place(w, { x: start[0], z: start[1], dx: 0, dz: 0, cos: 0 }, true); }
   }
 
+  /** Kto jest na ulicy i kto właśnie idzie przez przejście. */
+  onFoot(): { x: number; z: number; cross: boolean }[] { return this.walkers.filter((w) => w.out).map((w) => ({ x: w.x, z: w.z, cross: this.graph.edges[w.edge].cross })); }
+
   /** Czy zmiana w tym miejscu przejdzie niezauważona: za plecami albo poza zasięgiem rysowania. */
   hidden(eye: View, x: number, z: number): boolean { return Math.hypot(x - eye.x, z - eye.z) > FAR || !seen(eye, x, z, 24); }
 

@@ -32,6 +32,7 @@ npm run build    # production site in dist/
 | `Esc` | places, weather, time of day and settings |
 
 Weather: sun, clouds, rain, fog or snow, chosen on the start screen or in the `Esc` menu.
+Car traffic can be switched off there too.
 Time of day: pick dawn, noon, afternoon, sunset, evening or night, use the current time in Prague, or let a full day pass in 40 minutes.
 
 Low frame rate? Pick a lower quality in the `Esc` menu.

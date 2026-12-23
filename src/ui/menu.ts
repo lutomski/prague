@@ -7,7 +7,7 @@ import type { Story } from '../story/stories.ts';
 export interface Controls {
   weathers: readonly string[]; weather(): string; setWeather(w: string): void; cover(): number;
   times: Readonly<Record<string, number>>; hour(): number; /** od razu, przy przeciąganiu */ scrub(h: number): void; /** z przewinięciem nieba */ sweepTo(h: number): void; flowing(): boolean; setFlowing(v: boolean): void; pragueHour(): number;
-  muted(): boolean; toggleSound(): void; qualities: Readonly<Record<string, string>>; quality(): string; setQuality(q: string): void;
+  muted(): boolean; toggleSound(): void; cars(): boolean; setCars(v: boolean): void; qualities: Readonly<Record<string, string>>; quality(): string; setQuality(q: string): void;
   here(): { x: number; z: number; name: string; pl: string }; go(p: Place): void; resume(): void; auto(): void; stories: readonly Story[]; known(id: string): boolean; goStory(s: Story): void; route: { name: string; stops: readonly Story[]; active(): boolean; toggle(): void }; city: HTMLCanvasElement; cityBox: { x: number; z: number; w: number; h: number };
 }
 const KEYS: [string, string][] = [['W A S D', 'ruch'], ['mysz', 'rozglądanie'], ['Shift', 'szybciej'], ['kółko', 'przybliżenie'], ['E', 'rower, tramwaj, statek, krzesło'], ['H', 'historia miejsca'], ['T', 'spacer bez sterowania'], ['C', 'widok zza pleców'], ['P', 'zdjęcie'], ['B', 'dzwonek roweru'], ['M', 'dźwięk'], ['Esc', 'mapa i ustawienia']];
@@ -24,9 +24,10 @@ export class Menu {
     const row = el('div', 'settings'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Ustawienia');
     row.append(this.setting('Pogoda', () => c.weather(), () => this.radios('Pogoda', c.weathers.map((w) => [w, w]), () => c.weather(), (w) => c.setWeather(w))),
       this.setting('Pora dnia', () => `${clockText(c.hour())}, ${periodAt(c.hour())}`, () => this.dayLine()),
-      button('setting', '', () => { c.toggleSound(); this.refresh(); }), this.setting('Obraz', () => c.qualities[c.quality()], () => this.radios('Jakość obrazu', Object.entries(c.qualities), () => c.quality(), (q) => c.setQuality(q))),
+      button('setting', '', () => { c.toggleSound(); this.refresh(); }), button('setting', '', () => { c.setCars(!c.cars()); this.refresh(); }), this.setting('Obraz', () => c.qualities[c.quality()], () => this.radios('Jakość obrazu', Object.entries(c.qualities), () => c.quality(), (q) => c.setQuality(q))),
       this.setting('Klawisze', () => 'pokaż', () => this.keyList()));
     row.lastElementChild!.classList.add('keys'); const sound = row.children[2] as HTMLButtonElement, label = el('span', 'name', 'Dźwięk'), value = el('span', 'value'); sound.append(label, value); this.values.push(() => { value.textContent = c.muted() ? 'wyłączony' : 'włączony'; });
+    const road = row.children[3] as HTMLButtonElement, state = el('span', 'value'); road.append(el('span', 'name', 'Samochody'), state); this.values.push(() => { state.textContent = c.cars() ? 'jeżdżą' : 'wyłączone'; road.setAttribute('aria-pressed', String(c.cars())); });
     strip.prepend(row); this.refresh();
     addEventListener('pointerdown', (e) => { if (this.open && !this.open.plate.contains(e.target as Node) && !this.open.from.contains(e.target as Node)) this.closePlate(false); });
   }

@@ -48,7 +48,9 @@ Kolejka, każdy punkt osobnym PR:
   historie miejsc. `Esc` nie zawsze może przejąć kursor (ograniczenie przeglądarki), dlatego mysz rozgląda się
   także bez przejęcia; kliknięcie w widok przejmuje kursor na stałe.
 
-- **Piesi i tory.** `WalkGraph.pavements` dzieli sieć: przechodnie chodzą po odcinkach `open` (chodniki, deptaki, przejścia, uliczki bez chodnika), nigdy wzdłuż torów (`rails`). Przejścia pochodzą z OSM (`cr` w `prague.json`, 2 = malowane pasy, rysuje je `src/world/zebra.ts`). Gracz i trasa z przewodnikiem korzystają z pełnej sieci.
+- **Samochody.** Trasy liczy `scripts/drives.ts` z ulic OSM (kierunki, ograniczenia prędkości, zakazy wjazdu) i zapisuje w `prague.json` jako `drives`. Ruch: `src/life/cars.ts` (skrzyżowania, ustępowanie pieszym i tramwajom), nadwozia z krzywych: `carModels.ts`, rysowanie: `carFleet.ts`. Marki są wymyślone. Wyłącznik w menu pamięta wybór (`praga-auta`). Brakuje: sygnalizacji świetlnej, aut zaparkowanych, kierunkowskazów.
+
+**Piesi i tory.** `WalkGraph.pavements` dzieli sieć: przechodnie chodzą po odcinkach `open` (chodniki, deptaki, przejścia, uliczki bez chodnika), nigdy wzdłuż torów (`rails`). Przejścia pochodzą z OSM (`cr` w `prague.json`, 2 = malowane pasy, rysuje je `src/world/zebra.ts`). Gracz i trasa z przewodnikiem korzystają z pełnej sieci.
 
 **Dźwięk** (`src/audio/`, `public/audio/`): nagrania i muzyka z ElevenLabs, wybór wersji i obróbka w `scripts/sounds.json`
   oraz `scripts/build-sounds.py`. Surowe pliki leżą tylko lokalnie w `.cache/sounds`, można je pobrać ponownie po numerach

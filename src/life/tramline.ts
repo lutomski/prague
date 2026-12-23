@@ -20,7 +20,7 @@ const typeOf = (ref: string, n: number): TramType => (/^(23|41|42)$/.test(ref) |
 const GRID = 2, TOP = 10.5, GO = 0.95, BRAKE = 1.1, DWELL = 19, NARROW = 2.25;
 export class Path {
   readonly len: number; private readonly xs: Float32Array; private readonly ys: Float32Array; private readonly zs: Float32Array; private readonly lim: Float32Array;
-  constructor(pts: P2[], ground: (x: number, z: number) => number) {
+  constructor(pts: P2[], ground: (x: number, z: number) => number, rule = { top: TOP, side: 0.8, least: 3.2 }) {
     const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); this.len = acc[acc.length - 1];
     const n = Math.floor(this.len / GRID) + 2; this.xs = new Float32Array(n); this.ys = new Float32Array(n); this.zs = new Float32Array(n); this.lim = new Float32Array(n);
     for (let i = 0, k = 0; i < n; i++) { const s = Math.min(this.len, i * GRID); while (k < pts.length - 2 && acc[k + 1] < s) k++; const u = (s - acc[k]) / (acc[k + 1] - acc[k] || 1); this.xs[i] = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u; this.zs[i] = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u; }
@@ -28,8 +28,8 @@ export class Path {
     for (let r = 0; r < 2; r++) for (const a of [this.xs, this.zs]) { const c = a.slice(); for (let i = 1; i < n - 1; i++) a[i] = (c[i - 1] + 2 * c[i] + c[i + 1]) / 4; }
     for (let i = 0; i < n; i++) this.ys[i] = ground(this.xs[i], this.zs[i]);
     for (let r = 0; r < 4; r++) { const c = this.ys.slice(); for (let i = 1; i < n - 1; i++) this.ys[i] = (c[i - 1] + 2 * c[i] + c[i + 1]) / 4; }
-    for (let i = 0; i < n; i++) { const a = Math.max(0, i - 4), b = Math.min(n - 1, i + 4), h = (p: number, q: number) => Math.atan2(this.xs[q] - this.xs[p], this.zs[q] - this.zs[p]), d = h(i, b) - h(a, i), turn = b > i && a < i ? Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / ((b - a) * GRID * 0.5) : 0; this.lim[i] = Math.max(3.2, Math.min(TOP, Math.sqrt(0.8 / Math.max(turn, 1e-3)))); }
-    for (let i = n - 2; i >= 0; i--) this.lim[i] = Math.min(this.lim[i], Math.sqrt(this.lim[i + 1] ** 2 + 2 * 0.8 * GRID));
+    for (let i = 0; i < n; i++) { const a = Math.max(0, i - 4), b = Math.min(n - 1, i + 4), h = (p: number, q: number) => Math.atan2(this.xs[q] - this.xs[p], this.zs[q] - this.zs[p]), d = h(i, b) - h(a, i), turn = b > i && a < i ? Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / ((b - a) * GRID * 0.5) : 0; this.lim[i] = Math.max(rule.least, Math.min(rule.top, Math.sqrt(rule.side / Math.max(turn, 1e-3)))); }
+    for (let i = n - 2; i >= 0; i--) this.lim[i] = Math.min(this.lim[i], Math.sqrt(this.lim[i + 1] ** 2 + 2 * rule.side * GRID));
   }
   private get(a: Float32Array, s: number) { const k = Math.max(0, Math.min(this.len, s)) / GRID, i = Math.min(a.length - 2, Math.floor(k)); return a[i] + (a[i + 1] - a[i]) * (k - i); }
   x(s: number) { return this.get(this.xs, s); } y(s: number) { return this.get(this.ys, s); } z(s: number) { return this.get(this.zs, s); } limit(s: number) { return this.get(this.lim, s); }
@@ -39,7 +39,7 @@ export class Path {
 export interface Gate { zone: number; run: number; a: number; b: number }
 const APRON = 12, CLEAR = 38;
 /** Szuka miejsc, gdzie tory różnych linii się przecinają, schodzą albo rozchodzą, i łączy bliskie w jedno skrzyżowanie. */
-export function findGates(paths: Path[]): Gate[][] {
+export function findGates(paths: Path[], clear = CLEAR): Gate[][] {
   const S = paths.map((p) => { const out: { x: number; z: number; h: number }[] = []; for (let d = 0; d <= p.len; d += GRID) out.push({ x: p.x(d), z: p.z(d), h: Math.atan2(p.x(d + 2) - p.x(d - 2), p.z(d + 2) - p.z(d - 2)) }); return out; });
   const cell = new Map<number, [number, number][]>(), key = (i: number, j: number) => i * 100003 + j;
   S.forEach((l, k) => l.forEach((q, i) => { const c = key(Math.floor(q.x / 3), Math.floor(q.z / 3)), v = cell.get(c); if (v) v.push([k, i]); else cell.set(c, [[k, i]]); }));
@@ -57,10 +57,12 @@ export function findGates(paths: Path[]): Gate[][] {
   hot.forEach((q, i) => { const a = Math.floor(q.x / APRON), b = Math.floor(q.z / APRON); for (let u = a - 1; u <= a + 1; u++) for (let v = b - 1; v <= b + 1; v++) for (const j of near.get(key(u, v)) ?? []) if (Math.hypot(hot[j].x - q.x, hot[j].z - q.z) < APRON) up[root(i)] = root(j); const c = key(a, b); near.set(c, [...(near.get(c) ?? []), i]); });
   const label = S.map((l) => l.map((q) => { const a = Math.floor(q.x / APRON), b = Math.floor(q.z / APRON); for (let u = a - 1; u <= a + 1; u++) for (let v = b - 1; v <= b + 1; v++) for (const j of near.get(key(u, v)) ?? []) if (Math.hypot(hot[j].x - q.x, hot[j].z - q.z) < APRON) return j; return -1; }));
   // Gdy między skrzyżowaniami nie zmieści się tramwaj, trzeba je przejechać za jednym razem.
-  for (const l of label) { let last = -1, at = -1e9; l.forEach((j, i) => { if (j < 0) return; if (last >= 0 && (i - at) * GRID < CLEAR) up[root(j)] = root(last); last = j; at = i; }); }
-  return label.map((l, run) => { const out: Gate[] = []; l.forEach((j, i) => { if (j < 0) return; const g = out[out.length - 1]; if (g && i * GRID - g.b < CLEAR) g.b = i * GRID; else out.push({ zone: root(j), run, a: i * GRID, b: i * GRID }); }); return out; });
+  for (const l of label) { let last = -1, at = -1e9; l.forEach((j, i) => { if (j < 0) return; if (last >= 0 && (i - at) * GRID < clear) up[root(j)] = root(last); last = j; at = i; }); }
+  return label.map((l, run) => { const out: Gate[] = []; l.forEach((j, i) => { if (j < 0) return; const g = out[out.length - 1]; if (g && i * GRID - g.b < clear) g.b = i * GRID; else out.push({ zone: root(j), run, a: i * GRID, b: i * GRID }); }); return out; });
 }
 
+/** Tramwaj widziany przez kierowców: punkty wagonu i drogi, którą zaraz zajmie (`u` ujemne), z kierunkiem jazdy. */
+export interface Sweep { x: number; z: number; r: number; pts: { x: number; z: number; h: number; u: number }[] }
 export interface TramCar { id: number; line: Line & { path: Path }; type: TramType; s: number; v: number; /** Otwarcie drzwi 0..1. */ open: number; at: Stop | null; wait: number; next: number; rang: boolean; blocked: number; /** Wjechał od początku trasy, a nie przy starcie gry. */ born: boolean; /** Zajęte skrzyżowania i to, na które czeka. */ held: Gate[]; ask: Gate | null; asked: number; free: boolean }
 export const onDuty = (ref: string, hour: number): boolean => { const night = hour >= 0.4 && hour < 4.6; return /^9\d$/.test(ref) ? night : /^4[12]$/.test(ref) ? hour >= 10 && hour < 18 : !night; };
 const HEADWAY = (ref: string) => (/^4/.test(ref) ? 1100 : /^9/.test(ref) ? 600 : ref === '22' ? 780 : 480);
@@ -90,10 +92,11 @@ export class TramTraffic {
   door(t: TramCar, i: number) { return this.inside(t, t.type.doors[i], t.type.half + 0.75); }
 
   /** Jak daleko przed czołem droga jest wolna. */
-  private room(t: TramCar, reach: number, walkers: { x: number; z: number }[]): { d: number; person: boolean } {
+  private room(t: TramCar, reach: number, walkers: { x: number; z: number }[], cars: { x: number; z: number }[]): { d: number; person: boolean } {
     const my: [number, number, number][] = []; for (let d = 0; d <= reach; d += 2) my.push([t.line.path.x(t.s + d), t.line.path.z(t.s + d), d]);
     let best = Infinity, person = false; const [hx, hz] = my[0];
     for (const w of walkers) if (Math.hypot(w.x - hx, w.z - hz) < reach + 4) for (const [x, z, d] of my) if (d < best && Math.hypot(w.x - x, w.z - z) < 1.9) { best = d; person = true; }
+    for (const w of cars) if (Math.hypot(w.x - hx, w.z - hz) < reach + 4) for (const [x, z, d] of my) if (d < best && Math.hypot(w.x - x, w.z - z) < 1.9) { best = d; person = false; }
     for (const o of this.trams) {
       if (o === t) continue; const c = this.point(o, o.type.len / 2); if (Math.hypot(c[0] - hx, c[1] - hz) > reach + 50) continue;
       for (let u = 0; u <= o.type.len; u += 2) { const x = o.line.path.x(o.s - u), z = o.line.path.z(o.s - u); for (const [a, b, d] of my) { if (d >= best) break; if (Math.hypot(a - x, b - z) < NARROW) { best = d; person = false; break; } } }
@@ -121,7 +124,10 @@ export class TramTraffic {
     t.held.push(g); t.ask = null; return true;
   }
 
-  update(dt: number, hour: number, walkers: { x: number; z: number }[]) {
+  /** Co tramwaje zajmują i zaraz zajmą; na przystanku droga przed czołem jest wolna aż do odjazdu. */
+  sweeps(): Sweep[] { return this.trams.map((t) => { const far = t.wait > 3 ? 1 : 9 + t.v * 3.6, pts: Sweep['pts'] = [], c = this.point(t, t.type.len / 2); for (let u = -far; u <= t.type.len; u += 1.8) { const [x, z] = this.point(t, u), q = this.point(t, u + 1), w = this.point(t, u - 1); pts.push({ x, z, u, h: Math.atan2(w[0] - q[0], w[1] - q[1]) }); } return { x: c[0], z: c[1], r: t.type.len / 2 + far, pts }; }); }
+
+  update(dt: number, hour: number, walkers: { x: number; z: number }[], cars: { x: number; z: number }[] = []) {
     dt = Math.min(dt, 0.25); this.t += dt; this.nearest = Infinity;
     this.runs.forEach((l, i) => {
       if (this.t < this.due[i]) return; if (!onDuty(l.ref, hour)) { this.due[i] = this.t + 20 + (i * 7) % 60; return; }
@@ -136,7 +142,7 @@ export class TramTraffic {
         t.wait -= dt; t.v = 0; const goal = t.wait > 2.2 && t.wait < DWELL - 0.8 ? 1 : 0; t.open += Math.max(-dt / 1.3, Math.min(dt / 1.3, goal - t.open));
         if (t.wait <= 0) { t.at = null; t.open = 0; t.next++; }
       } else {
-        const stop = t.line.stops[t.next], reach = (t.v * t.v) / (2 * BRAKE) + 11, gate = this.gates[this.runs.indexOf(l)].find((g) => g.b > t.s && !t.held.includes(g)), line = gate && gate.a - t.s < reach + 6 && !this.enter(t, gate) ? Math.max(0, gate.a - 1 - t.s) : Infinity, gap = this.room(t, reach, walkers), left = stop ? stop.s - t.s : Infinity;
+        const stop = t.line.stops[t.next], reach = (t.v * t.v) / (2 * BRAKE) + 11, gate = this.gates[this.runs.indexOf(l)].find((g) => g.b > t.s && !t.held.includes(g)), line = gate && gate.a - t.s < reach + 6 && !this.enter(t, gate) ? Math.max(0, gate.a - 1 - t.s) : Infinity, gap = this.room(t, reach, walkers, cars), left = stop ? stop.s - t.s : Infinity;
         if (gap.person && !t.rang) { t.rang = true; const q = this.point(t, 0), w = walkers[0]; this.ring?.(w ? Math.hypot(w.x - q[0], w.z - q[1]) : 0); } if (!gap.person) t.rang = false;
         const want = Math.min(p.limit(t.s), Math.sqrt(2 * BRAKE * 0.85 * Math.max(0, gap.d - 4.5)), Math.sqrt(2 * BRAKE * 0.85 * line), Math.sqrt(2 * 0.8 * Math.max(0, left)) + 0.12);
         t.v = want < t.v ? Math.max(want, t.v - (gap.d < 8 ? 3.2 : BRAKE * 1.6) * dt) : Math.min(want, t.v + GO * dt); if (gap.d < 3) t.v = 0;

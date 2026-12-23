@@ -162,8 +162,8 @@ export class Trams {
     for (const t of this.traffic.trams) for (const s of t.line.stops) { if (s.s < t.s + 1 || s.s - t.s > 900) continue; const path = t.line.path, u = Math.min(path.len, s.s - 9); if (Math.hypot(path.x(u) - p.x, path.z(u) - p.z) > 12) continue; const between = t.line.stops.filter((q) => q.s > t.s && q.s < s.s).length, sec = (s.s - t.s) / 6.8 + between * 19 + Math.max(0, t.wait); if (!best || sec < best.seconds) best = { ref: t.line.ref, to: t.line.to, seconds: sec }; }
     return best;
   }
-  update(dt: number, hour: number, player: { x: number; y: number; z: number }, eye: { x: number; z: number }): Pose[] {
-    const T = this.traffic, out: Pose[] = []; T.update(dt, hour, [player]); this.danger = [];
+  update(dt: number, hour: number, player: { x: number; y: number; z: number }, eye: { x: number; z: number }, cars: { x: number; z: number }[] = []): Pose[] {
+    const T = this.traffic, out: Pose[] = []; T.update(dt, hour, [player], cars); this.danger = [];
     for (const v of this.views) if (v.tram && !T.trams.includes(v.tram)) { v.tram = null; v.root.visible = false; }
     for (const t of T.trams) {
       const c = T.point(t, t.type.len / 2), far = Math.hypot(c[0] - eye.x, c[1] - eye.z), old = this.views.find((v) => v.tram === t);
