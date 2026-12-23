@@ -7,15 +7,21 @@ się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 
 Kolejka, każdy punkt osobnym PR:
 
-1. Wybór pogody i nowa powierzchnia rzeki (`src/world/weather.ts`, `wetness.ts`, `water.ts`).
-2. Ludzie: bliskie plany, ubrania do pogody, więcej różnych postaci (`scripts/build-people.py`).
-3. Pora dnia: wybór i sama płynąca doba, noc z latarniami, ruch ludzi i pojazdów zależny od godziny.
-4. Restauracje i kawiarnie z mapy, siadanie na krześle w ogródku.
-5. Komunikacja miejska jak w Pradze: tramwaje, linie, przystanki.
-6. Najważniejsze zabytki dopracowane w szczegółach (Orloj, Týn, św. Mikołaj, wieże mostowe, katedra),
+1. Rejs po Wełtawie: linia, przystanie, statek (`src/life/cruise.ts`, `src/life/boat.ts`).
+2. Pora dnia: wybór i sama płynąca doba, noc z latarniami, ruch ludzi i pojazdów zależny od godziny.
+3. Restauracje i kawiarnie z mapy, siadanie na krześle w ogródku.
+4. Komunikacja miejska jak w Pradze: tramwaje, linie, przystanki.
+5. Najważniejsze zabytki dopracowane w szczegółach (Orloj, Týn, św. Mikołaj, wieże mostowe, katedra),
    ładniejsze zwykłe budynki i ogólna jakość obrazu, przy zachowaniu dużej płynności. Najpierw profil
    klatki, potem decyzja, czy wystarczy Three.js z własnymi shaderami, czy potrzebne WebGPU
    lub inny sposób rysowania.
+6. Ludzie, każdy inny i naturalny (`scripts/build-people.py`, `src/life/crowd.ts`, `src/life/people.ts`):
+   różne sylwetki, twarze, ubiór (też do pogody) i sposób chodzenia; różne zachowania: jedni się
+   rozglądają, inni coś podnoszą, przystają, rozmawiają, robią zdjęcia. Bez przeskoków między ruchami.
+   Weryfikacja: w kadrze na Rynku obok siebie nie ma dwóch takich samych osób idących tym samym krokiem.
+7. Menu i ekran startowy od nowa, na samym końcu: trzech niezależnych ekspertów UX proponuje, potem
+   jeden spójny projekt. Ma być estetyczne i nie wyglądać jak szablon wygenerowany przez AI
+   (`index.html`, `src/ui/style.css`, `fillMenu` w `src/main.ts`).
 
 ## Nie blokuje
 

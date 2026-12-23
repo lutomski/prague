@@ -8,6 +8,7 @@ import { createOrloj, pragueTime } from './landmarks/orloj.ts';
 import { RidingBike, bikeMaterial } from './life/bike.ts';
 import { Crowd } from './life/crowd.ts';
 import type { Pose } from './life/crowd.ts';
+import { Cruise } from './life/boat.ts';
 import { People } from './life/people.ts';
 import { createProps } from './life/props.ts';
 import { Pigeons, River, Trams } from './life/traffic.ts';
@@ -71,14 +72,14 @@ async function main() {
   const props = await createProps(city, world, graph, mat, [START[0] - 6, START[1] + 4]);
   const charles = decks.find((d) => d.name === 'Karlův most')!, onDeck = (s: number, off: number): P2 => { const o = charles.at(s); return [o.p[0] - o.d[1] * off, o.p[1] + o.d[0] * off]; };
   const groups = [{ at: [699, -6] as P2, n: 9, spread: 14, look: [693, -22] as P2 }, { at: [745, -55] as P2, n: 9, spread: 55 }, { at: [790, -80] as P2, n: 5, spread: 30 }, { at: [232, 76] as P2, n: 5, spread: 18, look: [186, 70] as P2 }, { at: [-540, -120] as P2, n: 5, spread: 40 }, ...[70, 150, 215, 280, 345, 410].map((s, i) => ({ at: onDeck(s, i % 2 ? 2.8 : -2.8), n: 2, spread: 3.5 }))];
-  const people = new People(crowd, graph, world, props.seats, groups, 190, START), trams = new Trams(city, world), river = new River(world), pigeons = new Pigeons(world, [{ at: [762, -50], n: 34 }, { at: [712, -60], n: 16 }, { at: [236, 82], n: 10 }, { at: [-535, -112], n: 14 }]);
+  const people = new People(crowd, graph, world, props.seats, groups, 190, START), trams = new Trams(city, world), river = new River(world), cruise = new Cruise(world, crowd.people), voyage = cruise.voyage, pigeons = new Pigeons(world, [{ at: [762, -50], n: 34 }, { at: [712, -60], n: 16 }, { at: [236, 82], n: 10 }, { at: [-535, -112], n: 14 }]);
   // Akordeonista przy balustradzie, z otwartym futerałem.
   const spot = onDeck(238, -3.7), by = charles.height(238), busker: Pose = { who: crowd.people.findIndex((p) => p.name === 'Male_Adult_08'), x: spot[0], y: by, z: spot[1], yaw: Math.atan2(charles.at(238).p[0] - spot[0], charles.at(238).p[1] - spot[1]), clip: 'idle', frame: 0, scale: 1, shade: 0.4 };
   const box = new THREE.Group(), red = new THREE.MeshPhysicalMaterial({ color: '#8f1d1a', roughness: 0.25, clearcoat: 1 }), dark = new THREE.MeshStandardMaterial({ color: '#1d1b1c', roughness: 0.6 });
   for (const [x, w, m] of [[-0.17, 0.12, red], [0, 0.24, dark], [0.17, 0.12, red]] as const) { const q = new THREE.Mesh(new THREE.BoxGeometry(w, 0.36, 0.17), m); q.position.set(x, 1.18, 0.24); q.castShadow = true; box.add(q); }
   const open = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.42), dark); open.position.set(0.2, 0.05, 1.15); box.add(open); box.position.set(spot[0], by, spot[1]); box.rotation.y = busker.yaw;
   const ride = new RidingBike(bikeMaterial());
-  scene.add(props.object, crowd.object, trams.object, river.object, pigeons.object, box, ride.object, fall.object, people.umbrellas.mesh);
+  scene.add(props.object, crowd.object, trams.object, river.object, cruise.object, cruise.wakes, pigeons.object, box, ride.object, fall.object, people.umbrellas.mesh);
   const own = new Set<THREE.Material>(); crowd.object.traverse((o) => { if (o instanceof THREE.Mesh) own.add(o.material); }); water.object.traverse((o) => { if (o instanceof THREE.Mesh) own.add(o.material); });
   weatherProof(scene, new Set([mat.ground, mat.cobble]), own);
   await status('Czekam na dobre światło…', 0.95);
@@ -118,7 +119,7 @@ async function main() {
   };
   const lock = () => { try { const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* rozglądanie działa też przeciąganiem */ } };
   const showMenu = (v: boolean) => { menu.hidden = !v; if (v) { keys.clear(); fillMenu(); menu.querySelector('button')?.focus(); } else canvas.focus(); };
-  const teleport = (p: (typeof PLACES)[number]) => { if (bike) dismount(); const y = p.name === 'Karlův most' ? charles.heightAt(...p.at) : world.groundAt(p.at[0], p.at[1], -1e9), s = world.freeSpot(p.at[0], p.at[1], y, 0.4); player.x = s[0]; player.z = s[1]; player.y = world.groundAt(s[0], s[1], y + 0.5); if (p.look) player.yaw = player.heading = Math.atan2(s[0] - p.look[0], s[1] - p.look[1]); player.pitch = 0.06; auto.stop(); auto.lost = false; shownPlace = ''; showMenu(false); lock(); };
+  const teleport = (p: (typeof PLACES)[number]) => { if (bike) dismount(); voyage.abandon(); const y = p.name === 'Karlův most' ? charles.heightAt(...p.at) : world.groundAt(p.at[0], p.at[1], -1e9), s = world.freeSpot(p.at[0], p.at[1], y, 0.4); player.x = s[0]; player.z = s[1]; player.y = world.groundAt(s[0], s[1], y + 0.5); if (p.look) player.yaw = player.heading = Math.atan2(s[0] - p.look[0], s[1] - p.look[1]); player.pitch = 0.06; auto.stop(); auto.lost = false; shownPlace = ''; showMenu(false); lock(); };
   function fillMenu() {
     const h = (t: string) => { const e = document.createElement('h2'); e.textContent = t; return e; }, b = (t: string, f: () => void, on?: boolean, cls = '') => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.className = cls; if (on !== undefined) e.setAttribute('aria-pressed', String(on)); e.onclick = f; return e; }, row = document.createElement('div');
     row.className = 'row'; row.append(...(Object.keys(QUALITY) as Quality[]).map((q) => b(q, () => { setQuality(q); fillMenu(); }, q === quality)));
@@ -140,8 +141,8 @@ async function main() {
     if (e.code === 'Escape') { showMenu(menu.hidden === true); return; }
     if (!menu.hidden) return;
     if (/^(Key[WASD]|Arrow)/.test(e.code)) { auto.stop(); auto.lost = false; if (e.code.startsWith('Arrow')) e.preventDefault(); }
-    if (e.code === 'KeyE') { if (bike) dismount(); else { const b = nearBike(); if (b) mount(b); } }
-    if (e.code === 'KeyT') { if (auto.active) auto.stop(); else auto.start(player); }
+    if (e.code === 'KeyE') { if (voyage.active) voyage.leave(total); else if (!bike && voyage.canBoard(player, total)) { auto.stop(); voyage.board(player, total); } else if (bike) dismount(); else { const b = nearBike(); if (b) mount(b); } }
+    if (e.code === 'KeyT' && !voyage.active) { if (auto.active) auto.stop(); else auto.start(player); }
     if (e.code === 'KeyC') behind = !behind;
     if (e.code === 'KeyM') sound.toggle();
     if (e.code === 'KeyB' && bike) sound.bicycleBell();
@@ -150,6 +151,17 @@ async function main() {
   const begin = (onBike: boolean) => {
     playing = true; sound.start(); $('start').classList.add('gone'); $('start').inert = true; $('hud').classList.remove('off'); canvas.focus(); lock();
     if (onBike) { const b = [...props.bikes].sort((a, c) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(c.x - player.x, c.z - player.z))[0]; if (b) { const yaw = player.yaw; mount(b); player.yaw = player.heading = yaw; } }
+  };
+  const minutes = (s: number) => (s < 8 ? 'za chwilę' : `za ${s < 60 ? `${Math.ceil(s / 5) * 5} s` : `${Math.floor(s / 60)} min ${Math.floor((s % 60) / 5) * 5} s`}`);
+  /** Podpowiedź przy przystani i na pokładzie; w trakcie rejsu ekran zostaje pusty. */
+  const boatHint = (): string | null => {
+    if (voyage.active) {
+      const at = voyage.canLeave(total), b = voyage.boat(total); if (!voyage.sailing || !b) return null;
+      if (at) return `<kbd>E</kbd>Wysiadam: ${at.name}`;
+      return !b.stop && b.left < 14 ? `Dopływamy: ${b.next.name}` : null;
+    }
+    if (voyage.canBoard(player, total)) return '<kbd>E</kbd>Wsiadam na statek';
+    const w = voyage.wait(player, total); return w ? `Statek przypłynie ${minutes(w.seconds)}` : null;
   };
   trams.ring = (d) => sound.tramBell(d);
 
@@ -163,15 +175,15 @@ async function main() {
     fall.update(dt, total, air.now.rain, air.now.flakes);
     if (playing) {
       const f = (keys.down('KeyW', 'ArrowUp') ? 1 : 0) - (keys.down('KeyS', 'ArrowDown') ? 1 : 0), s = (keys.down('KeyD', 'ArrowRight') ? 1 : 0) - (keys.down('KeyA', 'ArrowLeft') ? 1 : 0), i = menu.hidden === false ? { forward: 0, side: 0, fast: false } : auto.active ? auto.steer(player, dt) : { forward: f, side: s, fast: keys.down('ShiftLeft', 'ShiftRight') };
-      player.update(dt, i); steering += (-i.side * 0.35 / (1 + player.speed * 0.4) - steering) * (1 - Math.exp(-dt * 7));
+      if (voyage.active) voyage.update(dt, total, i, player); else player.update(dt, i); steering += (-i.side * 0.35 / (1 + player.speed * 0.4) - steering) * (1 - Math.exp(-dt * 7));
       if (bike && auto.active) player.yaw += Math.atan2(Math.sin(player.heading - player.yaw), Math.cos(player.heading - player.yaw)) * (1 - Math.exp(-dt * 1.5));
     } else player.yaw += Math.sin(total * 0.12) * dt * 0.018;
     const p = player, riding = p.mode === 'bike', want = air.now.rain < 0.5; if (dry !== want && people.hidden(seenBy, spot[0], spot[1])) dry = want;
-    const extra: Pose[] = dry ? [busker] : []; box.visible = dry;
+    const extra: Pose[] = cruise.update(dt, total); if (dry) extra.push(busker); box.visible = dry;
     if (riding) ride.update(p.x, p.y, p.z, p.heading, p.lean, p.travelled, steering);
     bob = p.travelled * (Math.PI / 0.72);
     const amp = riding ? 0 : Math.min(1, p.speed / 1.5) * 0.017, fx = -Math.sin(p.heading), fz = -Math.cos(p.heading);
-    if (behind) {
+    if (behind && !voyage.active) {
       const c = Math.cos(p.pitch), dx = Math.sin(p.yaw) * c, dz = Math.cos(p.yaw) * c, top = p.y + 1.65; let d = 0.4; const goal = riding ? 4.4 : 3.3;
       while (d < goal && !world.blocked(p.x + dx * (d + 0.35), p.z + dz * (d + 0.35), p.y + 0.6) ) d += 0.12;
       eye.set(p.x + dx * d + Math.cos(p.yaw) * 0.35, Math.max(world.groundAt(p.x + dx * d, p.z + dz * d, p.y + 0.5) + 0.35, top - Math.sin(p.pitch) * d), p.z + dz * d - Math.sin(p.yaw) * 0.35);
@@ -187,13 +199,13 @@ async function main() {
     if ((clockT -= dt) < 0) { clockT = 1; orloj.update(); }
     if (playing && (mapT -= dt) < 0) {
       mapT = 0.066; map.draw(p.x, p.z, p.yaw, props.bikes);
-      const b = riding ? null : nearBike(); say(b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null);
-      const t = pragueTime(), river_ = Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
+      const b = riding || voyage.active ? null : nearBike(), sea = riding ? null : boatHint(); say(sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
+      const t = pragueTime(), river_ = voyage.active ? 1 : Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
       sound.update({ crowd: Math.max(0.15, rynek, most) * air.now.walkers, river: river_, trees: Math.max(0.15, 1 - Math.hypot(p.x + 200, p.z - 60) / 160), tram: trams.nearest, busker: dry ? Math.hypot(p.x - spot[0], p.z - spot[1]) : Infinity, rain: air.now.rain, snow: air.now.snow, moving: p.speed, bike: riding, travelled: p.travelled }, t.h, t.m);
     }
     if (playing && (placeT -= dt) < 0) { placeT = 0.6; const q = finder.at(p.x, p.z); if (q && q.name !== shownPlace) { shownPlace = q.name; place.children[0].textContent = q.name; place.children[1].textContent = q.pl; place.style.opacity = '1'; placeT = 4.5; } else place.style.opacity = '0'; }
     // Co drugą klatkę wystarcza, chyba że widać własną postać w ruchu: wtedy cień odstawałby od kół.
-    renderer.shadowMap.needsUpdate = (frames % 2 === 0 || (behind && p.speed > 0.3)) && air.now.sun > 0; water.reflect(eye.y < 40 && eye.x > -420 && eye.x < 330, [props.object, crowd.object, pigeons.object, fall.object, people.umbrellas.mesh]);
+    renderer.shadowMap.needsUpdate = (frames % 2 === 0 || voyage.active || (behind && p.speed > 0.3)) && air.now.sun > 0; water.reflect(eye.y < 40 && eye.x > -420 && eye.x < 440, [cruise.wakes, props.object, crowd.object, pigeons.object, fall.object, people.umbrellas.mesh]);
     renderer.info.reset(); post.render(total, dt);
     if (photo) { photo = false; canvas.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `praga-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/jpeg', 0.94); }
     // Rozdzielczość dopasowuje się do karty graficznej, żeby ruch był płynny.
@@ -202,6 +214,6 @@ async function main() {
   renderer.setAnimationLoop(frame);
   const go = (t: string, bikeStart: boolean) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => begin(bikeStart); return b; };
   $('actions').replaceChildren(go('Idę pieszo', false), go('Biorę rower', true)); $('actions').after(weatherRow());
-  if (import.meta.env.DEV) Object.assign(window, { P: { setWeather, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
+  if (import.meta.env.DEV) Object.assign(window, { P: { setWeather, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
 }
 main().catch(fail);

@@ -10,6 +10,7 @@ export const PLACES: Place[] = [
   { name: 'Karlův most', pl: 'Most Karola', at: [120, 55], r: 0, look: [-740, -455] },
   { name: 'Kampa', pl: 'Wyspa pod mostem', at: [-172, 24], r: 60, look: [-150, 90] },
   { name: 'Malostranské náměstí', pl: 'Rynek Małej Strany', at: [-482, -150], r: 75, look: [-545, -128] },
+  { name: 'Přístaviště Judita', pl: 'Rejs po Wełtawie', at: [187, 4], r: 11, look: [120, 0] },
   { name: 'Katedrála sv. Víta', pl: 'Hradczany', at: [-735, -392], r: 75, look: [-765, -450] },
 ];
 

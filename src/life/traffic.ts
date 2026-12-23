@@ -76,17 +76,6 @@ export class Trams {
   }
 }
 
-/** Statek wycieczkowy; dziób w +Z. */
-function tourBoat(): THREE.Group {
-  const s = new THREE.Shape(); s.moveTo(-2.4, -11); s.lineTo(2.4, -11); s.lineTo(2.5, 5); s.quadraticCurveTo(2.2, 9.5, 0, 12.5); s.quadraticCurveTo(-2.2, 9.5, -2.5, 5); s.closePath();
-  const slab = (h: number) => new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(Math.PI / 2).scale(1, 1, 1).translate(0, h, 0), g = new THREE.Group();
-  const l = [part(slab(1.1), '#f1efe8', { p: [0, 0, 0] }), part(slab(0.32), '#24476b', { p: [0, 0, 0], s: [1.012, 1, 1.006] }), part(slab(0.08), '#8a6a48', { p: [0, 1.1, 0], s: 0.985 }), part(B(4.1, 0.14, 13.5), '#f4f2ec', { p: [0, 3.1, -2] }), part(B(4.0, 0.5, 13.2), '#f1efe8', { p: [0, 1.4, -2] })];
-  for (let z = -8.4; z < 5; z += 1.65) for (const x of [-1.96, 1.96]) l.push(part(B(0.1, 1.5, 0.12), '#f4f2ec', { p: [x, 2.35, z] }));
-  for (const x of [-1.9, 1.9]) { l.push(tube([[x, 3.95, -8.5], [x, 3.95, 4.4]], 0.025, '#d9dadc')); for (let z = -8.5; z < 4.6; z += 1.6) l.push(tube([[x, 3.1, z], [x, 3.95, z]], 0.018, '#d9dadc')); }
-  for (let i = 0; i < 12; i++) l.push(part(B(0.5, 0.42, 0.45, 0.06), i % 2 ? '#2f5f92' : '#dcd6c6', { p: [i % 2 ? -0.9 : 0.9, 3.4, -7.4 + i * 0.95] }));
-  l.push(tube([[0, 1.2, -10.7], [0, 3.6, -11.4]], 0.03, '#d9dadc'), part(B(0.02, 0.35, 0.95), '#ffffff', { p: [0, 3.35, -11.85] }), part(B(0.022, 0.35, 0.95), '#d2232a', { p: [0, 3.0, -11.75] }));
-  const body = new THREE.Mesh(merge(l), paint), w = new THREE.Mesh(B(3.86, 1.35, 13), glass); w.position.set(0, 2.35, -2); body.castShadow = true; g.add(body, w); return g;
-}
 /** Rower wodny albo łódka z ławkami. */
 function rowBoat(c: string): THREE.Group {
   const s = new THREE.Shape(); s.moveTo(-0.5, -1.9); s.lineTo(0.5, -1.9); s.quadraticCurveTo(0.95, 0, 0, 2.4); s.quadraticCurveTo(-0.95, 0, -0.5, -1.9);
@@ -110,8 +99,6 @@ export class River {
     const line = (z0: number, z1: number, u: number): P2[] => rows.filter((q) => q.z >= z0 && q.z <= z1).map((q) => [q.a + (q.b - q.a) * u, q.z]);
     const loop = (z0: number, z1: number, a: number, b: number) => { const p = [...line(z0, z1, a), ...line(z0, z1, b).reverse()]; return p.length > 5 ? new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(q[0], 0, q[1])), true, 'centripetal').getSpacedPoints(240).map((q): P2 => [q.x, q.z]) : []; };
     const add = (o: THREE.Object3D, path: P2[], k: number, v: number, bob: number) => { if (path.length) { this.object.add(o); this.list.push({ o, path, k, v, bob }); } };
-    // Karola i Mánesa dzieli prosty odcinek bez przeszkód, tam pływają duże statki.
-    add(tourBoat(), loop(-245, -30, 0.35, 0.68), 0.1, 1.9, 0.03); add(tourBoat(), loop(-235, -45, 0.42, 0.6), 0.6, 1.6, 0.03); add(tourBoat(), loop(-540, -365, 0.4, 0.62), 0.3, 1.8, 0.03);
     ['#c8463a', '#e8e2d2', '#3b6a8c', '#d9a93c', '#4b7f5b'].forEach((c, i) => add(rowBoat(c), loop(110, 380, 0.2 + i * 0.06, 0.5 + i * 0.07), r(), 0.5 + r() * 0.3, 0.05));
     const sg = swan(), m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
     for (let i = 0; i < 22; i++) { const q = new THREE.Mesh(sg, m); q.castShadow = true; q.scale.setScalar(1 + r() * 0.2); const n = i < 15, z0 = n ? -190 + r() * 90 : 100 + r() * 60, u = 0.03 + r() * 0.09; add(q, loop(z0, z0 + 40, u, u + 0.03 + r() * 0.03), r(), 0.12 + r() * 0.15, 0.015); }

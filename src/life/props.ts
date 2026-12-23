@@ -48,7 +48,10 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
 
   // Latarnie z mapy i pary na moście Karola.
   const lamps = field(lamp, 190), addLamp = (x: number, y: number, z: number, yaw: number) => { lamps.add(x, y, z, yaw, 1.12); };
-  for (const p of city.points) if (p.k === 'lamp') { const [x, z] = world.freeSpot(p.x, p.z, world.groundAt(p.x, p.z, -1e9), 0.3), y = world.groundAt(x, z, -1e9); if (Math.hypot(x - p.x, z - p.z) > 3) continue; addLamp(x, y, z, r() * 6); world.addPost(x, z, 0.14); }
+  for (const p of city.points) if (p.k === 'lamp') {
+    // Latarnie nad wodą należą do mostów; pary na moście Karola stoją niżej w kodzie.
+    if (world.inRiver(p.x, p.z) || world.decks.some((d) => { const s = d.along(p.x, p.z), o = d.at(s); return d.length > 60 && s > 8 && s < d.length - 8 && Math.hypot(p.x - o.p[0], p.z - o.p[1]) < 13; })) continue;
+    const [x, z] = world.freeSpot(p.x, p.z, world.groundAt(p.x, p.z, -1e9), 0.3), y = world.groundAt(x, z, -1e9); if (Math.hypot(x - p.x, z - p.z) > 3) continue; addLamp(x, y, z, r() * 6); world.addPost(x, z, 0.14); }
   const deck = world.decks.find((d) => d.name === 'Karlův most') as Deck, sts = bridgeStatues(deck, city), ss = [...new Set(sts.map((s) => Math.round(s.s)))].sort((a, b) => a - b).filter((s, i, l) => !i || s - l[i - 1] > 4);
   ss.slice(1).forEach((s, i) => { const m = (s + ss[i]) / 2, o = deck.at(m); for (const k of [-1, 1]) addLamp(o.p[0] - o.d[1] * k * 4.15, deck.height(m), o.p[1] + o.d[0] * k * 4.15, Math.atan2(o.d[0], o.d[1])); });
 
