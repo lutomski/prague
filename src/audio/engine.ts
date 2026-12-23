@@ -8,8 +8,12 @@ export class Sound {
   private readonly bed: Record<string, GainNode> = {}; private noise!: AudioBuffer;
   private nextNote = 0; private nextBird = 0; private nextCricket = 0; private step = 0; private bar = 0; private nextBusk = 0; private buskI = 0;
 
+  /** Brak dźwięku nie może zatrzymać spaceru: po awarii gra jest po prostu cicha. */
   start() {
-    if (this.ctx) { void this.ctx.resume(); return; }
+    if (this.ctx) { this.ctx.resume().catch(() => {}); return; }
+    try { this.build(); } catch (e) { console.warn('Dźwięk nie wystartował', e); const c = this.ctx as AudioContext | null; this.ctx = null; c?.close().catch(() => {}); }
+  }
+  private build() {
     const c = (this.ctx = new AudioContext());
     this.master = c.createGain(); this.master.gain.value = 0; this.master.gain.linearRampToValueAtTime(this.muted ? 0 : 0.8, c.currentTime + 2.5);
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -12; this.master.connect(lim).connect(c.destination);

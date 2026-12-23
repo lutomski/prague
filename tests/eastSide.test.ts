@@ -16,3 +16,6 @@ test('szkoła Tyńska ma niski mur, bo resztę wysokości robią szczyty', () =>
 test('bryły z mapy nie zasłaniają wymodelowanego pałacu', () => {
   const f = FRONTS.kinsky; for (const b of city.buildings) if (b.id !== f.id) for (let u = 3; u < f.w - 3; u += 0.5) { const q = along(f.line, u), x = q.x + q.nx * 0.6, z = q.z + q.nz * 0.6, o = unpack(b.o); expect(o.reduce((c, p, i) => { const r = o[(i + o.length - 1) % o.length]; return (p[1] > z) !== (r[1] > z) && x < ((r[0] - p[0]) * (z - p[1])) / (r[1] - p[1]) + p[0] ? !c : c; }, false), `${b.id}`).toBe(false); }
 });
+test('każdy odcinek muru pod wymodelowaną fasadą jest rozpoznany jako front', () => {
+  for (const f of Object.values(FRONTS)) { const o = ring(f.id); o.forEach((p, i) => { const q = o[(i + 1) % o.length], x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 1) return; let d = 9; for (let u = 0.6; u < f.w - 0.6; u += 0.2) { const a = along(f.line, u); d = Math.min(d, Math.hypot(a.x - x, a.z - z)); } if (d < 0.5) expect(isFront(f.id, p, q), `${f.id}: ${p} ${q}`).toBe(true); }); }
+});

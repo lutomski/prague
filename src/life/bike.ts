@@ -50,3 +50,14 @@ export class RidingBike {
     this.crank.rotation.x = -travelled / R / 2.4; this.fork.rotation.y = steering;
   }
 }
+
+/** Rowery porzucone przez gracza. Zabrany wraca do zapasu i służy przy następnym zsiadaniu. */
+export class LooseBikes {
+  readonly object = new THREE.Group(); private readonly spare: RidingBike[] = []; private readonly m = bikeMaterial();
+  constructor() { const b = new RidingBike(this.m); this.spare.push(b); this.object.add(b.object); }
+  leave(at: { x: number; y: number; z: number; yaw: number }): { hide(v: boolean): void } {
+    let b = this.spare.pop(); if (!b) { b = new RidingBike(this.m); this.object.add(b.object); } const bike = b;
+    bike.update(at.x, at.y, at.z, at.yaw, 0.09, 0, 0.25); bike.object.visible = true;
+    return { hide: (v) => { if (v === !bike.object.visible) return; bike.object.visible = !v; if (v) this.spare.push(bike); else this.spare.splice(this.spare.indexOf(bike), 1); } };
+  }
+}

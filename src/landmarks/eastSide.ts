@@ -3,13 +3,14 @@ import type { CityData } from '../data/types.ts';
 import type { P2 } from '../data/geo.ts';
 import type { Materials } from '../world/materials.ts';
 import { merge, part } from '../world/parts.ts';
+import { SURFACE } from '../world/wetness.ts';
 import { Kit } from './details.ts';
 
 /** Wschodnia strona Rynku według zdjęć: pałac Kinskich, dom Pod Kamiennym Dzwonem i szkoła Tyńska. */
 interface Front { id: number; /** od lewej do prawej, patrząc z Rynku */ line: P2[]; w: number }
 const front = (id: number, line: P2[]): Front => ({ id, line, w: line.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0) });
 export const FRONTS = {
-  kinsky: front(479284818, [[750.7, -144.8], [753.8, -130], [760.5, -107.4]]),
+  kinsky: front(479284818, [[750.7, -144.8], [752.1, -138.8], [753.8, -130], [760.5, -107.4]]),
   bell: front(462411200, [[771.6, -112.6], [776.8, -101.8]]),
   school: front(30825032, [[778.7, -97.8], [784.5, -79.8]]),
 };
@@ -28,11 +29,21 @@ const WHITE = '#dcd2c0', CREAM = '#cdc0a8', PINK = '#bf7d66', SALMON = '#cc977f'
 const box = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, r?: [number, number, number]) => part(new THREE.BoxGeometry(w, h, d), c, { p: [x, y + h / 2, z], r });
 const ball = (r: number, c: string, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => part(new THREE.SphereGeometry(r, 8, 6), c, { p: [x, y, z], s });
 const post = (r: number, h: number, c: string, x: number, y: number, z: number, n = 12) => part(new THREE.CylinderGeometry(r * 0.88, r, h, n), c, { p: [x, y + h / 2, z] });
+/** Szyba, która wie, o której gaśnie w niej światło; udział zapalonych okien jest wspólny dla miasta. */
+let nth = 0;
+function pane(g: THREE.BufferGeometry): THREE.BufferGeometry { const own = (++nth * 0.6180339887) % 1, uv = g.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setXY(i, own, (own * 7) % 1); return g; }
+/** 0..1: czy okno z progiem `own` świeci, gdy w mieście pali się ułamek `share` okien. */
+export const lit = (share: number, own: number): number => Math.max(0, Math.min(1, (share - own) / 0.03));
+function panes(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, side: THREE.DoubleSide }); m.defines = { ...m.defines, USE_UV: '' };
+  m.onBeforeCompile = (sh) => { sh.uniforms.uLit = SURFACE.uLit; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += clamp((uLit - vUv.x) / 0.03, 0.0, 1.0) * mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.62, 0.3), vUv.y) * (0.45 + 0.35 * vUv.y);'); };
+  m.customProgramCacheKey = () => 'okna Rynku'; return m;
+}
 /** Prostokątne okno z ramą, szprosami i parapetem. */
-function sash(k: Kit, u: number, y: number, w: number, h: number, o: { frame?: string; pane?: string; cross?: number; out?: number } = {}) {
-  const had = [k.stone.length, k.plain.length], c = o.frame ?? WHITE, t = 0.15; k.stone.push(box(w + t * 2, t, 0.26, c, u, y + h, 0.02), box(w + t * 3.4, 0.13, 0.42, c, u, y - 0.13, 0.05)); for (const s of [-1, 1]) k.stone.push(box(t, h, 0.26, c, u + s * (w / 2 + t / 2), y, 0.02));
-  k.plain.push(box(w, h, 0.03, o.pane ?? GLASS, u, y, 0.03), box(0.06, h, 0.07, '#f4f0e6', u, y, 0.05)); const n = o.cross ?? 2; for (let i = 1; i <= n; i++) k.plain.push(box(w, i === n ? 0.08 : 0.045, 0.07, '#f4f0e6', u, y + (h * i) / (n + 1) + (i === n ? 0.1 : 0), 0.05));
-  if (o.out) for (const [l, n0] of [[k.stone, had[0]], [k.plain, had[1]]] as const) for (let i = n0; i < l.length; i++) l[i].translate(0, 0, o.out);
+export function sash(k: Kit, u: number, y: number, w: number, h: number, o: { frame?: string; pane?: string; cross?: number; out?: number } = {}) {
+  const had = [k.stone.length, k.plain.length, k.glow.length], c = o.frame ?? WHITE, t = 0.15; k.stone.push(box(w + t * 2, t, 0.26, c, u, y + h, 0.02), box(w + t * 3.4, 0.13, 0.42, c, u, y - 0.13, 0.05)); for (const s of [-1, 1]) k.stone.push(box(t, h, 0.26, c, u + s * (w / 2 + t / 2), y, 0.02));
+  k.glow.push(pane(box(w, h, 0.03, o.pane ?? GLASS, u, y, 0.03))); k.plain.push(box(0.06, h, 0.07, '#f4f0e6', u, y, 0.05)); const n = o.cross ?? 2; for (let i = 1; i <= n; i++) k.plain.push(box(w, i === n ? 0.08 : 0.045, 0.07, '#f4f0e6', u, y + (h * i) / (n + 1) + (i === n ? 0.1 : 0), 0.05));
+  if (o.out) for (const [l, n0] of [[k.stone, had[0]], [k.plain, had[1]], [k.glow, had[2]]] as const) for (let i = n0; i < l.length; i++) l[i].translate(0, 0, o.out);
 }
 /** Rokokowy stiuk: muszla z girlandami i falującym naczółkiem. */
 function rocaille(k: Kit, u: number, y: number, s: number, hood: boolean) {
@@ -50,7 +61,7 @@ function kinsky(k: Kit, y: number) {
     }); from += L;
   }
   for (let i = 0; i < 13; i++) at(axis(i), () => {
-    const door = i === 3 || i === 9, near = Math.abs(i - 3) === 1 || Math.abs(i - 9) === 1; if (!door && !near) { sash(k, 0, 1.6, 1.2, 1.75, { cross: 1 }); for (let q = -2; q <= 2; q++) k.plain.push(box(0.03, 1.75, 0.03, '#2c2a28', q * 0.24, 1.6, 0.16)); }
+    const door = i === 3 || i === 9, near = Math.abs(i - 3) === 1 || Math.abs(i - 9) === 1; if (!door && !near) { sash(k, 0, 1.6, 1.2, 1.75, { cross: 1, out: 0.1 }); for (let q = -2; q <= 2; q++) k.plain.push(box(0.03, 1.75, 0.03, '#2c2a28', q * 0.24, 1.6, 0.24)); }
     sash(k, 0, 5.65, 1.25, 2.55); rocaille(k, 0, 8.42, 1, true); sash(k, 0, 10.35, 1.2, 2.05); for (const s of [-1, 1]) k.stone.push(ball(0.12, SALMON, s * 0.34, 10.02, 0.1, [2.2, 0.8, 0.6])); k.stone.push(ball(0.16, PINK, 0, 10.0, 0.12, [1.3, 0.9, 0.6]), ball(0.13, PINK, 0, 12.75, 0.12, [2.4, 0.8, 0.6]));
   });
   // Wielkie pilastry z różowymi kapitelami na brzegach ryzalitów i fasady.
@@ -76,7 +87,7 @@ function stoneBell(k: Kit, y: number) {
   const { line, w } = FRONTS.bell, S = '#a89a7c', L = '#b8aa89', D = '#8d8067';
   k.at(along(line, w / 2), y, () => {
     k.stone.push(box(w + 0.1, 0.8, 0.3, D, 0, 0, 0.02)); k.course(w, 6.5, L, 0.12, 0.28); k.course(w, 12.0, L, 0.12, 0.28); k.course(w, 17.4, L, 0.2, 0.5); k.stone.push(box(w + 0.3, 2.2, 0.35, L, 0, 17.9, 0.02), box(w + 0.6, 0.26, 0.6, D, 0, 20.05, 0.05));
-    for (const f of [7.6, 13.0]) { for (const u of [-3.5, 0, 3.5]) { k.window(u, f, 1.45, 3.25, { c: L, bars: 1, frame: 0.24 }); for (const s of [-1, 1]) k.pinnacle(u + s * 1.12, f + 1.7, 0.16, 2.2, 0.17, S); } for (const u of [-5.3, -1.75, 1.75, 5.3]) k.niche(u, f + 1.1, 1.25); }
+    for (const f of [7.6, 13.0]) { for (const u of [-3.5, 0, 3.5]) { k.window(u, f, 1.45, 3.25, { c: L, bars: 1, frame: 0.24 }); k.glow.push(pane(k.plain.pop()!)); for (const s of [-1, 1]) k.pinnacle(u + s * 1.12, f + 1.7, 0.16, 2.2, 0.17, S); } for (const u of [-5.3, -1.75, 1.75, 5.3]) k.niche(u, f + 1.1, 1.25); }
     k.window(0, 0, 2.1, 4.9, { c: L, bars: 0, frame: 0.5, pane: '#2a2018' }); k.stone.push(box(2.1, 0.16, 0.2, D, 0, 2.7, 0.12)); for (const u of [-4, 4]) sash(k, u, 1.7, 1.0, 1.5, { frame: D, cross: 1 });
     // Kamienny dzwon na narożniku, od którego dom wziął nazwę.
     const B = (a: number, b: number) => new THREE.Vector2(a, b); k.stone.push(part(new THREE.LatheGeometry([B(0, 0.02), B(0.5, 0), B(0.46, 0.1), B(0.34, 0.3), B(0.28, 0.6), B(0.22, 0.78), B(0, 0.84)], 16), '#8f8266', { p: [w / 2, 5.0, 0.2] }), box(0.5, 0.3, 0.5, D, w / 2, 5.85, 0.12), box(0.24, 0.3, 0.24, D, w / 2, 5.6, 0.18));
@@ -106,7 +117,7 @@ function school(k: Kit, y: number) {
 }
 
 export function createEastSide(city: CityData, bases: ArrayLike<number>, mat: Materials): THREE.Group {
-  const o = new THREE.Group(), plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide }), base = (id: number) => bases[city.buildings.findIndex((b) => b.id === id)];
-  for (const [draw, f, m] of [[kinsky, FRONTS.kinsky, mat.trim], [stoneBell, FRONTS.bell, mat.stone], [school, FRONTS.school, mat.trim]] as const) { const k = new Kit(); draw(k, base(f.id)); for (const [l, q] of [[k.stone, m], [k.plain, plain]] as const) { const e = new THREE.Mesh(merge(l), q); e.castShadow = q !== plain; e.receiveShadow = true; o.add(e); } }
+  const o = new THREE.Group(), plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide }), glass = panes(), base = (id: number) => bases[city.buildings.findIndex((b) => b.id === id)];
+  for (const [draw, f, m] of [[kinsky, FRONTS.kinsky, mat.trim], [stoneBell, FRONTS.bell, mat.stone], [school, FRONTS.school, mat.trim]] as const) { const k = new Kit(); draw(k, base(f.id)); for (const [l, q] of [[k.stone, m], [k.plain, plain], [k.glow, glass]] as const) { const e = new THREE.Mesh(merge(l), q); e.castShadow = q === m; e.receiveShadow = true; o.add(e); } }
   o.name = 'wschodnia strona Rynku'; return o;
 }

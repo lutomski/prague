@@ -10,7 +10,7 @@ import { createTraces } from './landmarks/traces.ts';
 import { createPetrin } from './landmarks/petrin.ts';
 import { createOrloj, pragueTime } from './landmarks/orloj.ts';
 import { nextShow, playsWhenFlowing } from './landmarks/orlojHour.ts';
-import { RidingBike, bikeMaterial } from './life/bike.ts';
+import { LooseBikes, RidingBike, bikeMaterial } from './life/bike.ts';
 import { Crowd } from './life/crowd.ts';
 import type { Pose } from './life/crowd.ts';
 import { Cruise } from './life/boat.ts';
@@ -35,6 +35,7 @@ import { Keys } from './player/input.ts';
 import { Menu } from './ui/menu.ts';
 import { clockText } from './ui/menuModel.ts';
 import { Minimap } from './ui/minimap.ts';
+import { savePhoto } from './ui/photo.ts';
 import { PLACES, PlaceFinder } from './ui/places.ts';
 import { createBuildings } from './world/buildings.ts';
 import { createDecks } from './world/decks.ts';
@@ -98,8 +99,8 @@ async function main() {
   const spot = onDeck(238, -3.7), by = charles.height(238), busker: Pose = { who: crowd.people.findIndex((p) => p.name === 'Male_Adult_08'), x: spot[0], y: by, z: spot[1], yaw: Math.atan2(charles.at(238).p[0] - spot[0], charles.at(238).p[1] - spot[1]), clip: 'play', frame: 0, scale: 1, shade: 0.4 };
   const box = new THREE.Group(), accordion = new Accordion(), dark = new THREE.MeshStandardMaterial({ color: '#1d1b1c', roughness: 0.6 }); accordion.object.position.set(spot[0], by, spot[1]); box.add(accordion.object);
   const open = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.42), dark); open.position.set(0.2, 0.05, 1.15); const pitch = new THREE.Group(); pitch.add(open); pitch.position.set(spot[0], by, spot[1]); pitch.rotation.y = busker.yaw; box.add(pitch);
-  const ride = new RidingBike(bikeMaterial());
-  scene.add(props.object, crowd.object, trams.object, transit.object, river.object, cruise.object, cruise.wakes, pigeons.object, box, ride.object, fall.object, people.umbrellas.mesh);
+  const ride = new RidingBike(bikeMaterial()), loose = new LooseBikes();
+  scene.add(props.object, crowd.object, trams.object, transit.object, river.object, cruise.object, cruise.wakes, pigeons.object, box, ride.object, loose.object, fall.object, people.umbrellas.mesh);
   await status('Zapalam latarnie…', 0.9);
   layLamps(props.lamps, city, terrain, charles, { x0: BOUNDS.x0, z0: BOUNDS.z0, w: BOUNDS.x1 - BOUNDS.x0, h: BOUNDS.z1 - BOUNDS.z0 }, (x, z) => world.solid(x, z, terrain.heightAt(x, z) + 1.5));
   const points = lampPoints(props.lamps), lantern = new THREE.PointLight(new THREE.Color(1, 0.6, 0.28), 0, 16, 1.5); scene.add(points.object, lantern); nightProof(crowd.object);
@@ -131,12 +132,10 @@ async function main() {
   const nearBike = () => { let b: typeof bike = null, d = 2.5; for (const q of props.bikes) { const e = Math.hypot(q.x - player.x, q.z - player.z); if (e < d && Math.abs(q.y - player.y) < 2) { d = e; b = q; } } return b; };
   const mount = (b: NonNullable<typeof bike>) => { b.hide(true); props.bikes.splice(props.bikes.indexOf(b), 1); bike = b; player.mount(b); [player.x, player.z] = world.freeSpot(b.x, b.z, b.y, 0.5); ride.object.visible = true; };
   const nearSeat = () => (bike || voyage.active || sitting.active || tram.active ? null : sitting.near(player, props.seats, (s) => people.taken(s)));
-  const loose = new THREE.Group(); scene.add(loose);
   const dismount = () => {
     const at = player.dismount(), b = bike!; bike = null; ride.object.visible = false;
     // Rower zostaje dokładnie tam, gdzie ktoś z niego zsiadł.
-    const copy = new RidingBike(bikeMaterial()); copy.object.visible = true; copy.update(at.x, at.y, at.z, at.yaw, 0.09, 0, 0.25); loose.add(copy.object);
-    props.bikes.push({ ...b, ...at, hide(v) { if (v) loose.remove(copy.object); else loose.add(copy.object); } });
+    props.bikes.push({ ...b, ...at, ...loose.leave(at) });
   };
   const lock = () => { try { const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* rozglądanie działa też przeciąganiem */ } };
   const showMenu = (v: boolean) => { menu.hidden = !v; panel.closePlate(false); showStrip(v); $('hud').classList.toggle('off', v); canvas.tabIndex = v ? -1 : 0; if (v) { keys.clear(); panel.fill(); panel.refresh(); menu.querySelector<HTMLElement>('.blue')?.focus(); } else canvas.focus(); };
@@ -283,11 +282,18 @@ async function main() {
     // Co drugą klatkę wystarcza, chyba że widać własną postać w ruchu: wtedy cień odstawałby od kół.
     renderer.shadowMap.needsUpdate = (frames % 2 === 0 || voyage.active || tram.active || (behind && p.speed > 0.3)) && scenery.sun > 0; water.reflect(eye.y < 40 && eye.x > -420 && eye.x < 440, [cruise.wakes, props.object, crowd.object, pigeons.object, fall.object, people.umbrellas.mesh]);
     renderer.info.reset(); post.render(total, dt);
-    if (photo) { photo = false; canvas.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `praga-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/jpeg', 0.94); }
+    if (photo) { photo = false; savePhoto(canvas); }
     // Rozdzielczość dopasowuje się do karty graficznej, żeby ruch był płynny.
     if (total > 4 && !document.hidden) { if (dt > 1 / 42) { slow += dt; fast = 0; } else { slow = Math.max(0, slow - dt * 0.5); fast += dt; } const ratio = Math.min(devicePixelRatio, QUALITY[quality].ratio); if (slow > 1.5 && ratio * scale > 0.8 && !pinned) { scale *= 0.87; slow = fast = 0; resize(); } else if (fast > 20 && scale < 1 && !pinned) { scale = Math.min(1, scale * 1.12); fast = 0; resize(); } }
   };
   renderer.setAnimationLoop(frame);
+  // Sterownik potrafi zabrać stronie kartę graficzną; zamiast zamrożonego obrazu gość widzi, co zrobić.
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); renderer.setAnimationLoop(null); playing = false; keys.clear(); sound.pause(true); document.exitPointerLock?.();
+    const p = document.createElement('div'), t = document.createElement('p'), b = document.createElement('button'); p.className = 'lost'; p.setAttribute('role', 'alertdialog'); p.setAttribute('aria-label', 'Grafika 3D przestała działać');
+    t.className = 'plate white error'; t.textContent = 'Karta graficzna przerwała rysowanie miasta. Pogoda, pora dnia i przeczytane historie są zapisane. Jeśli to się powtarza, wybierz niższą jakość obrazu.'; b.type = 'button'; b.className = 'plate blue'; b.textContent = 'Wczytaj miasto ponownie'; b.onclick = () => location.reload();
+    p.append(t, b); document.body.append(p); b.focus();
+  });
   const go = (t: string, bikeStart: boolean) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plate blue'; b.textContent = t; b.onclick = () => begin(bikeStart); return b; };
   $('actions').replaceChildren(go('Idę pieszo', false), go('Biorę rower', true)); $('actions').querySelector('button')?.focus();
   if (import.meta.env.DEV) Object.assign(window, { P: { orloj, waitHour, guide, route, goRoute, tell, goStory, crowd, setWeather, sitting, tram, transit, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
