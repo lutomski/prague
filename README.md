@@ -1,25 +1,43 @@
-# Praga: spokojny spacer w 3D
+# Prague: a calm 3D walk
 
-**Zagraj: https://lutomski.github.io/prague/** (komputer z klawiaturą i myszą, około 40 MB)
+**Play: https://lutomski.github.io/prague/** (desktop with keyboard and mouse, about 35 MB)
 
-Spacer pieszo albo rowerem po centrum Pragi w przeglądarce: od Rynku Staromiejskiego
-przez most Karola na Malą Stranę. Na dziedziniec katedry przenosi menu pod `Esc`. Układ ulic, obrysy budynków i rzeźba
-terenu pochodzą z prawdziwych map. Three.js, TypeScript, Vite, bez backendu.
+Walk or cycle through central Prague in the browser, from the Old Town Square over Charles Bridge
+to Malá Strana. The cathedral courtyard is reachable from the `Esc` menu. Street layout, building
+footprints and terrain come from real map data. Ordinary facades are in the Prague style, not copies
+of the real ones. Built with Three.js, TypeScript and Vite, no backend. The in-game interface is in Polish.
 
 ```bash
 npm install
-npm run dev      # wersja robocza
-npm test         # testy
-npm run build    # gotowa strona w dist/
+npm run dev      # development server
+npm test         # tests
+npm run build    # production site in dist/
 ```
 
-Sterowanie: `W A S D` ruch, mysz rozglądanie, `Shift` szybciej, `E` rower, `B` dzwonek,
-`T` spacer bez sterowania, `C` widok zza pleców, `P` zdjęcie, `M` dźwięk, `Esc` miejsca i ustawienia.
+## Controls
 
-Dane i zasoby są w repozytorium. Odświeżenie: `npm run data:fetch`, potem `npm run data:build`;
-tekstury i modele: skrypty `scripts/fetch-assets.ts`, `build-*.sh`, `build-*.py` (Blender, ffmpeg).
+| Key | Action |
+|---|---|
+| `W A S D` | move |
+| mouse | look around |
+| `Shift` | go faster |
+| `E` | get on or off a bike |
+| `B` | bicycle bell |
+| `T` | walk by itself |
+| `C` | third-person view |
+| `P` | take a photo |
+| `M` | sound on or off |
+| `Esc` | places and settings |
 
-Źródła: © autorzy OpenStreetMap (ODbL), ČÚZK DMR 5G (CC BY 4.0), Poly Haven (CC0),
+Low frame rate? Pick a lower quality in the `Esc` menu.
+
+## Data and assets
+
+Everything needed to run is in the repository. To refresh the map data, run `npm run data:fetch`,
+then `npm run data:build`. Textures and models are built by `scripts/fetch-assets.ts`, `build-*.sh`
+and `build-*.py` (these need Blender and ffmpeg).
+
+Sources: © OpenStreetMap contributors (ODbL), ČÚZK DMR 5G (CC BY 4.0), Poly Haven (CC0),
 Microsoft Rocketbox (MIT).
 
-Stan prac, znane uproszczenia i pułapki: [TODO.md](TODO.md).
+Current state, known simplifications and pitfalls: [TODO.md](TODO.md) (in Polish).
