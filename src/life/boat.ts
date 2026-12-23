@@ -4,6 +4,7 @@ import type { CollisionWorld } from '../physics/collision.ts';
 import { merge, part, tube } from '../world/parts.ts';
 import { SURFACE } from '../world/wetness.ts';
 import type { Crowd, Pose } from './crowd.ts';
+import { Flag, czechFlag } from './flag.ts';
 import { CURB, HULL, Line, Voyage } from './cruise.ts';
 import type { Stop } from './cruise.ts';
 
@@ -61,11 +62,9 @@ function vodouch(): THREE.Group {
   metal.push(part(new THREE.CylinderGeometry(0.03, 0.09, 0.14, 14), BRASS, { p: [0, top - 0.02, z1 - 0.05] }), part(new THREE.TorusGeometry(0.27, 0.02, 8, 28), BRASS, { p: [0, F + 1.02, -5.35], r: [-0.3, 0, 0] }));
   for (let k = 0; k < 6; k++) wood.push(part(B(0.025, 0.66, 0.025), DARK, { p: [0, F + 1.02, -5.35], r: [-0.3, 0, (k * Math.PI) / 6] }));
   wood.push(part(B(0.3, 0.9, 0.22), OAK, { p: [0, F + 0.45, -5.2] }));
-  // Koła ratunkowe, odbijacze i czeska flaga na rufie.
+  // Koła ratunkowe, odbijacze i drzewce flagi na rufie.
   for (const x of [-1, 1]) { matte.push(part(new THREE.TorusGeometry(0.25, 0.065, 10, 24), '#e8e4da', { p: [x * 1.7, top - 0.42, -2.1], r: [0, Math.PI / 2, 0] })); for (let k = 0; k < 4; k++) matte.push(part(new THREE.TorusGeometry(0.25, 0.069, 10, 6, 0.5).rotateZ((k * Math.PI) / 2), '#c5302a', { p: [x * 1.7, top - 0.42, -2.1], r: [0, Math.PI / 2, 0] })); for (const z of [-3.6, 0, 3]) matte.push(part(new THREE.CapsuleGeometry(0.09, 0.32, 4, 10), '#e6e1d5', { p: [x * (width(z) + 0.08), 0.62, z] }), tube([[x * (width(z) + 0.06), 0.85, z], [x * width(z), sheer(z), z]], 0.012, '#cfc6b2')); }
   wood.push(tube([[0, 1.2, -H + 0.05], [0, 2.75, -H - 0.5]], 0.022, LIGHT));
-  const flag = (c: string, pts: number[][]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pts.flatMap(() => [0, 0]), 2)); g.computeVertexNormals(); matte.push(part(g, c)); }, P = (u: number, v: number) => [0.09 * Math.sin(u * 5), 2.12 + v * 0.55 - u * 0.12, -H - 0.31 - v * 0.17 - u * 0.85];
-  for (let k = 0; k < 8; k++) { const a = k / 8, b = (k + 1) / 8; flag('#f4f2ec', [P(a, 0.5), P(b, 0.5), P(b, 1), P(a, 0.5), P(b, 1), P(a, 1)]); flag('#c8242c', [P(a, 0), P(b, 0), P(b, 0.5), P(a, 0), P(b, 0.5), P(a, 0.5)]); if (a < 0.5) flag('#1f3f7c', [P(a, a), P(b, b), P(b, 1 - b), P(a, a), P(b, 1 - b), P(a, 1 - a)].map((q) => [q[0] + 0.006, q[1], q[2]]), ); if (a < 0.5) flag('#1f3f7c', [P(a, a), P(b, b), P(b, 1 - b), P(a, a), P(b, 1 - b), P(a, 1 - a)].map((q) => [q[0] - 0.006, q[1], q[2]])); }
   const g = new THREE.Group(), map = grain();
   for (const [l, m] of [[wood, new THREE.MeshPhysicalMaterial({ map, vertexColors: true, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.22, side: THREE.DoubleSide })], [matte, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide })], [metal, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.9 })]] as [THREE.BufferGeometry[], THREE.Material][]) { const q = new THREE.Mesh(merge(l), m); q.castShadow = q.receiveShadow = true; g.add(q); }
   return g;
@@ -119,16 +118,17 @@ function pier(s: Stop): THREE.Group {
 /** Linia statków wycieczkowych: rysuje pomosty, statki, sternika i pasażerów. */
 export class Cruise {
   readonly object = new THREE.Group(); readonly wakes = new THREE.Group(); readonly line: Line; readonly voyage: Voyage;
-  private readonly ships: { o: THREE.Group; foam: ReturnType<typeof wake>; crew: Pose[]; at: [number, number, number][] }[] = [];
+  private readonly ships: { o: THREE.Group; foam: ReturnType<typeof wake>; flag: Flag; crew: Pose[]; at: [number, number, number][] }[] = [];
   constructor(world: CollisionWorld, people: Crowd['people']) {
     this.line = new Line(world); this.voyage = new Voyage(this.line);
     for (const s of this.line.stops) { this.object.add(pier(s)); }
-    const proto = vodouch(), r = rng(77), adults = people.map((p, i) => ({ i, n: p.name })).filter((p) => !/Child|Male_Adult_04/.test(p.n)).map((p) => p.i);
-    this.line.boats(0).forEach(() => {
-      const o = proto.clone(), foam = wake(), crew: Pose[] = [], at: [number, number, number][] = [], who = () => adults[Math.floor(r() * adults.length)];
+    const proto = vodouch(), cloth = czechFlag(), r = rng(77), adults = people.map((p, i) => ({ i, n: p.name })).filter((p) => !/Child|Male_Adult_04/.test(p.n)).map((p) => p.i);
+    this.line.boats(0).forEach((_, n) => {
+      const o = proto.clone(), foam = wake(), flag = new Flag(cloth, n), crew: Pose[] = [], at: [number, number, number][] = [], who = () => adults[Math.floor(r() * adults.length)];
       const add = (x: number, z: number, clip: Pose['clip']) => { crew.push({ who: who(), x: 0, y: 0, z: 0, yaw: 0, clip, frame: r() * 16, scale: 0.97 + r() * 0.05, shade: r() }); at.push([x, HULL.floor, z]); };
       add(0, -5.85, 'idle'); for (const [x, z] of SEATS) if (r() < 0.55) add(x + (r() - 0.5) * 0.25, z - 0.02, 'sit');
-      this.object.add(o); this.wakes.add(foam); this.ships.push({ o, foam, crew, at });
+      flag.mesh.position.set(0, 2.02, -HULL.half - 0.24); o.add(flag.mesh);
+      this.object.add(o); this.wakes.add(foam); this.ships.push({ o, foam, flag, crew, at });
     });
   }
   /** Przesuwa statki; zwraca osoby do narysowania razem z tłumem. */
@@ -136,7 +136,7 @@ export class Cruise {
     const out: Pose[] = [];
     this.line.boats(t).forEach((b, i) => {
       const s = this.ships[i], y = Voyage.bob(t, b), c = Math.cos(b.yaw), q = Math.sin(b.yaw);
-      s.o.position.set(b.x, y, b.z); s.o.rotation.y = b.yaw; s.foam.position.set(b.x, 0, b.z); s.foam.rotation.y = b.yaw; s.foam.material.uniforms.uT.value = t; s.foam.material.uniforms.uV.value = b.v / 4.4; s.foam.visible = b.v > 0.1;
+      s.o.position.set(b.x, y, b.z); s.o.rotation.y = b.yaw; s.foam.position.set(b.x, 0, b.z); s.foam.rotation.y = b.yaw; s.foam.material.uniforms.uT.value = t; s.foam.material.uniforms.uV.value = b.v / 4.4; s.foam.visible = b.v > 0.1; s.flag.update(Math.min(dt, 0.1), b.v / 4.4);
       s.crew.forEach((p, k) => { const [x, h, z] = s.at[k]; p.x = b.x + x * c + z * q; p.y = h + y; p.z = b.z - x * q + z * c; p.yaw = b.yaw; p.frame += dt * 4; out.push(p); });
     });
     return out;
