@@ -14,8 +14,15 @@ Kolejka, każdy punkt osobnym PR:
    wszystkie pozostałe posągi mostu, pomniki na placach i kościoły.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
+2. Zaparkowane auta, potem autobusy.
+3. Wnioski trzech ekspertów, co dalej: `docs/next-steps.md`.
+
 ## Nie blokuje
 
+- **Metro** (`src/metro/`): przejazd linią A Staroměstská–Malostranská w osobnej scenie; `line.ts` to układ stacji i rozkład,
+  `passengers.ts` liczy podróżnych wprost z czasu, `light.ts` świetlówki. Tunel jest skrócony do 620 m, sygnał z pociągu dalej
+  niż te dwie stacje urywa się w tunelu. Hala przystankowa, posąg w Malostranskiej i trzecie schody pominięte. Zejście jest przy
+  słupku z mapy, bez modelu schodów na ulicy. Zapowiedzi czyta głos z ElevenLabs, nie prawdziwe nagranie. Můstek nieczynny.
 - **Kościoły** (`src/landmarks/churches.ts`, `mosaic.ts`): front św. Salwatora, kopuła i hełm św. Mikołaja, Złota Brama
   z mozaiką, Madonna na Týnie. Bryły z mapy, które to zastępuje: `REPLACED` i `UNROOFED`. Mozaika narysowana od nowa,
   układ scen jak w katedrze. Nawa Salwatora z mapy jest szersza niż naprawdę, więc wystaje zza spływów.
@@ -80,7 +87,7 @@ Kolejka, każdy punkt osobnym PR:
 - **Tramwaje** (`src/life/tramline.ts` ruch, `src/life/trams.ts` wygląd, `src/world/transit.ts` przystanki i sieć):
   linie, tory i przystanki są z OpenStreetMap. Umowne są częstotliwość, godziny nocne i dobór wagonów
   (T3 na 23, 41, 42 i co drugiej dwójce). Skrzyżowania rezerwuje się w całości (`findGates`), inaczej tramwaje
-  blokują się w kółko. Metro to na razie same znaki przy wejściach, autobusów nie ma.
+  blokują się w kółko. Autobusów nie ma.
 
 - **Lokale** (`src/life/venues.ts`): nazwy i ogródki są z mapy, ale kolory szyldów, markizy, liczba stolików
   i ich ustawienie są umowne. Około 14% lokali nie ma szyldu, bo nie znaleziono ściany od strony ulicy.

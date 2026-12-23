@@ -3,6 +3,7 @@ import { unpack } from '../data/geo.ts';
 import type { P2 } from '../data/geo.ts';
 
 export interface Place { name: string; pl: string; at: P2; r: number; look?: P2 }
+const METRO: P2 = [364.4, -187.1];
 export const PLACES: Place[] = [
   { name: 'Staroměstské náměstí', pl: 'Rynek Staromiejski', at: [745, -40], r: 62, look: [820, -90] },
   { name: 'Orloj', pl: 'Zegar astronomiczny', at: [698, -9], r: 17, look: [693, -22] },
@@ -11,6 +12,7 @@ export const PLACES: Place[] = [
   { name: 'Kampa', pl: 'Wyspa pod mostem', at: [-172, 24], r: 60, look: [-150, 90] },
   { name: 'Malostranské náměstí', pl: 'Rynek Małej Strany', at: [-482, -150], r: 75, look: [-545, -128] },
   { name: 'Přístaviště Judita', pl: 'Rejs po Wełtawie', at: [187, 4], r: 11, look: [120, 0] },
+  { name: 'Metro Staroměstská', pl: 'Metrem pod Wełtawą', at: METRO, r: 7 },
   { name: 'Katedrála sv. Víta', pl: 'Hradczany', at: [-735, -392], r: 75, look: [-765, -450] },
 ];
 

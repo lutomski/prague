@@ -1,5 +1,6 @@
 import type { CollisionWorld } from '../physics/collision.ts';
 
+export type Ground = Pick<CollisionWorld, 'groundAt' | 'move' | 'freeSpot'>;
 export interface Intent { forward: number; side: number; fast: boolean }
 export interface ParkedBike { x: number; z: number; y: number; yaw: number }
 const WALK = 1.5, RUN = 3.2, RIDE = 7, MAX_DT = 0.1;
@@ -14,8 +15,9 @@ export class Player {
   /** Droga przebyta łącznie: napędza kroki i obrót kół. */
   travelled = 0;
   private vx = 0; private vz = 0;
-  private readonly world: CollisionWorld;
-  constructor(world: CollisionWorld, x: number, z: number) { this.world = world; this.x = x; this.z = z; this.y = world.groundAt(x, z, -1e9); }
+  /** Miasto albo podziemie: oba mają te same trzy metody. */
+  world: Ground;
+  constructor(world: Ground, x: number, z: number) { this.world = world; this.x = x; this.z = z; this.y = world.groundAt(x, z, -1e9); }
 
   mount(bike?: ParkedBike) {
     this.mode = 'bike'; this.speed = 0; this.vx = this.vz = 0;

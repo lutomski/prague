@@ -147,5 +147,47 @@
    ]
   },
   "elevenlabs": "tvGUf2XX7YPGly6w187a"
+ },
+ "metro-hall": {
+  "kind": "loop",
+  "file": "metro-hala-1.mp3",
+  "elevenlabs": "LckSdErSUlK3b9cdp0rZ"
+ },
+ "metro-train": {
+  "kind": "loop",
+  "file": "metro-jazda-1.mp3",
+  "elevenlabs": "ljVmKZHUz0h5Q0AoCO0O"
+ },
+ "escalator": {
+  "kind": "loop",
+  "file": "metro-schody-2.mp3",
+  "elevenlabs": "AeNkkbJNj6RrtMmgm9iE"
+ },
+ "metro-doors": {
+  "kind": "hit",
+  "file": "metro-drzwi-1.mp3",
+  "end": 3.0,
+  "elevenlabs": "cWn202nNHS5avQN9dQtT"
+ },
+ "metro-closing": {
+  "kind": "hit",
+  "file": "metro-zamyka-1.mp3",
+  "filter": "highpass=f=320:p=2,lowpass=f=5200",
+  "end": 3.9,
+  "elevenlabs": "ycWxGiZj9LRs5G0Hy6vA"
+ },
+ "metro-next-malostranska": {
+  "kind": "hit",
+  "file": "metro-malostranska-1.mp3",
+  "filter": "highpass=f=320:p=2,lowpass=f=5200",
+  "end": 2.56,
+  "elevenlabs": "7tIAMltGWPhQxuU4KR2Q"
+ },
+ "metro-next-staromestska": {
+  "kind": "hit",
+  "file": "metro-staromestska-1.mp3",
+  "filter": "highpass=f=320:p=2,lowpass=f=5200",
+  "end": 2.72,
+  "elevenlabs": "c4vwFpGC1aQfju6dQ6ZB"
  }
 }
