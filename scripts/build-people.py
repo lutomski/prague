@@ -77,6 +77,7 @@ for g in 'mf':
 
 # --- Pozy, których nie ma w nagraniach: dłoń na parasolu i jazda na rowerze. Układ Blendera: Z w górę, przód -Y, prawa strona -X.
 RIDER, CRANKS = 'Male_Adult_04', 24
+BUSKER, BEAT = 'Male_Adult_08', 24
 unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 def about(axis, a):
     x, y, z = unit(axis); K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
@@ -144,6 +145,12 @@ def ride_bike(rig, rest, i):
         miss = max(miss, rig.reach(f'Bip01 {side} UpperArm', f'Bip01 {side} Forearm', f'Bip01 {side} Hand', np.array([sx * 0.29, -0.1, 1.06]) - d * 0.08 + [0, 0, 0.035], [sx * 0.7, 0.2, -1])); rig.grip(side, ac, d, 0.85)
     return miss
 
+def play_accordion(rig, rest, i):
+    # Wymiary z src/life/accordion.ts: klawiatura po prawej stoi, strona basowa odjeżdża w lewo razem z dłonią.
+    a = 2 * np.pi * i / BEAT; bass = 0.09 + 0.15 * (0.5 - 0.5 * np.cos(a)); rig.turn('Bip01 Spine', about([0, 1, 0], 0.03 * np.sin(a))); rig.turn('Bip01 Head', about([1, 0, 0], 0.16 + 0.05 * np.sin(a))); miss = 0
+    for side, wrist, d, pole in (('R', [-0.345, -0.4, 1.13 + 0.025 * np.sin(2 * a)], [0.95, 0.05, 0.12], [-0.6, 0.2, -1]), ('L', [bass + 0.045, -0.2, 1.13], [-0.1, -1, 0.1], [0.7, 0.3, -1])):
+        ac = [0, 0, 1.0]; miss = max(miss, rig.reach(f'Bip01 {side} UpperArm', f'Bip01 {side} Forearm', f'Bip01 {side} Hand', wrist, pole)); rig.grip(side, ac, unit(d), 0.32 + (0.08 * np.sin(3 * a) if side == 'R' else 0))
+    return miss
 manifest = {'people': []}
 LIGHT = ('Female_Adult_01', 'Female_Adult_02', 'Female_Adult_03', 'Female_Adult_08', 'Female_Adult_13', 'Female_Adult_17', 'Female_Child_01', 'Female_Party_02', 'Male_Adult_01', 'Male_Adult_09', 'Male_Adult_11', 'Male_Adult_14', 'Male_Adult_16', 'Male_Adult_20', 'Male_Child_02')
 blob = bytearray(); grips = []
@@ -166,9 +173,10 @@ for order, name in enumerate(sorted(d for d in os.listdir(SRC) if d != 'anim' an
     # Macierze skinowania na klatkę: obroty z animacji, długości kości z tej postaci.
     leg = lambda r: r['Bip01 Pelvis'][2, 3] - r['Bip01 L Foot'][2, 3]
     mats = []
-    for k in ['walk', 'stroll', 'idle', 'look', 'sit', 'brolly', 'talk', 'phone', 'photo', 'pick', 'sit2', *(['ride'] if name == RIDER else [])]:
-        src = {'brolly': 'walk', 'ride': 'idle', 'photo': 'idle'}.get(k, k); fr, arest, idx, fps = clip(g, src, sets(g, src)[order % len(sets(g, src))]); miss = 0; held = []
+    for k in ['walk', 'stroll', 'idle', 'look', 'sit', 'brolly', 'talk', 'phone', 'photo', 'pick', 'sit2', *(['ride'] if name == RIDER else []), *(['play'] if name == BUSKER else [])]:
+        src = {'brolly': 'walk', 'ride': 'idle', 'photo': 'idle', 'play': 'idle'}.get(k, k); fr, arest, idx, fps = clip(g, src, sets(g, src)[order % len(sets(g, src))]); miss = 0; held = []
         if k == 'ride': idx = np.zeros(CRANKS, int)
+        if k == 'play': idx, fps, hands = np.zeros(BEAT, int), 9, []
         if k == 'photo': idx, fps = np.arange(12), 6
         start = len(mats); feet = []; s = leg(rest) / leg(arest)
         for step, f in enumerate(idx):
@@ -186,6 +194,7 @@ for order, name in enumerate(sorted(d for d in os.listdir(SRC) if d != 'anim' an
                 pose[b.name] = M
             if k == 'brolly': hand, m = hold_umbrella(Rig(pose, bones), rest); miss = max(miss, m); entry['grip'] = [round(float(v), 3) for v in (C[:3, :3] @ hand)]
             if k == 'ride': miss = max(miss, ride_bike(Rig(pose, bones), rest, step))
+            if k == 'play': rig = Rig(pose, bones); miss = max(miss, play_accordion(rig, rest, step)); hands.append(np.concatenate([C[:3, :3] @ rig.at(f'Bip01 {q} Finger2') for q in 'RL']))
             if k == 'photo': c, m = take_photo(Rig(pose, bones), rest, step); miss = max(miss, m); held.append((c, np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), np.array([0, -1.0, 0])))
             if k == 'phone': held.append(phone_at(Rig(pose, bones)))
             row = []
@@ -199,6 +208,7 @@ for order, name in enumerate(sorted(d for d in os.listdir(SRC) if d != 'anim' an
             entry['clips'][k].append(round(float(np.median(v)), 3))
         # Najniższa stopa ma stać na ziemi jak w pozie spoczynkowej.
         dy = 0 if k == 'ride' else float(feet[:, :, 0].min()) - float((C @ rest['Bip01 L Foot'])[1, 3])
+        if k == 'play': entry['hands'] = [[round(float(v) - (dy if j % 3 == 1 else 0), 3) for j, v in enumerate(h)] for h in hands]
         if k == 'brolly': entry['grip'][1] = round(entry['grip'][1] - dy, 3)
         if miss > 0.03: print('NIE SIĘGA', name, k, round(miss, 3))
         for i in range(start, len(mats)): mats[i][:, 1, 3] -= dy
