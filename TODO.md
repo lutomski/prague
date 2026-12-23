@@ -9,12 +9,15 @@ Kolejka, każdy punkt osobnym PR:
 
 1. Wirtualny spacer po Pradze. Decyzje i pakiety: `docs/virtual-walk-design.md`, badania: `docs/research/`.
    Zrobione: historie przy miejscach (pakiet 1), ślady w bruku i na murze (pakiet 2),
-   trasa „Od Orloja pod Ścianę Lennona” (pakiet 3), pełna godzina pod Orlojem (pakiet 4). Dalej po kolei:
-   - wschodnia strona Rynku;
+   trasa „Od Orloja pod Ścianę Lennona” (pakiet 3), pełna godzina pod Orlojem (pakiet 4),
+   wschodnia strona Rynku (pakiet 5). Dalej po kolei:
    - trzy rzeźby mostu.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
 ## Nie blokuje
+
+- **Wschodnia strona Rynku** (`src/landmarks/eastSide.ts`): układ fasad jest ze zdjęć, wymiary detali szacowane, stiuk
+  i fresk uproszczone. Okna tych trzech frontów nie świecą nocą. Ryzality i kolumny pałacu z mapy są pominięte w `SKIP`.
 
 - **Pełna godzina** (`src/landmarks/orlojHour.ts`): atrybuty apostołów są umowne, a tłum nie zbiera się przed
   przedstawieniem. Dźwięku dzwonka, koguta i dzwonu nikt jeszcze nie sprawdził na słuch.

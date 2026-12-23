@@ -4,6 +4,7 @@ import { loadCity } from './data/geo.ts';
 import type { P2 } from './data/geo.ts';
 import { createBridges } from './landmarks/bridges.ts';
 import { createDetails } from './landmarks/details.ts';
+import { createEastSide } from './landmarks/eastSide.ts';
 import { createTraces } from './landmarks/traces.ts';
 import { createPetrin } from './landmarks/petrin.ts';
 import { createOrloj, pragueTime } from './landmarks/orloj.ts';
@@ -79,7 +80,7 @@ async function main() {
   const sky = new Sky(tex.sky, QUALITY[quality].shadow, 1100);
   const fog = (scene.fog = new THREE.FogExp2(0xffffff, 0)), air = approach(WEATHERS[weather]), fall = new Precipitation();
   const buildings = createBuildings(city, terrain, mat);
-  const details = createDetails(city, buildings.bases, mat); scene.add(sky.dome, sky.light, sky.fill, buildings.object, details.object);
+  const details = createDetails(city, buildings.bases, mat); scene.add(sky.dome, sky.light, sky.fill, buildings.object, details.object, createEastSide(city, buildings.bases, mat));
   await status('Układam kostkę i napełniam Wełtawę…', 0.65);
   const water = createWater(city, terrain, 1024), trees = createVegetation(city, terrain, tex);
   scene.add(createGround(city, terrain, mat, tex), water.object, trees.object, createBridges(city, decks, mat), createPetrin(terrain, mat), createTraces(city, terrain));

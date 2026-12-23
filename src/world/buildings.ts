@@ -5,6 +5,7 @@ import type { P2 } from '../data/geo.ts';
 import type { Terrain } from './terrain.ts';
 import { buildGable, facet, gableFor } from './gables.ts';
 import { SCULPTED } from '../landmarks/details.ts';
+import { PLASTERED, isFront } from '../landmarks/eastSide.ts';
 import type { Materials } from './materials.ts';
 import { MeshBuilder, Tiles } from './builder.ts';
 import { buildRoof, earcut, offsetRing } from './roofs.ts';
@@ -88,12 +89,13 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
   city.buildings.forEach((b, bi) => {
     const ring = unpack(b.o), holes = (b.h ?? []).map(unpack), r = rng(b.id), base = bases[bi];
     const T = tiles.at(ring[0][0], ring[0][1]);
-    const party = new Set(b.p ?? []);
+    const own = PLASTERED.get(b.id), party = new Set(b.p ?? []); if (own) ring.forEach((p, i) => { if (isFront(b.id, p, ring[(i + 1) % ring.length])) party.add(i); });
     const stoneC = b.wc && /sand|grey|gray|brown|copper/.test(b.wc);
-    const plainWall = SCULPTED.has(b.id), gothic = plainWall || ((b.k === 'church' || b.k === 'tower') && (!b.wc || !!stoneC));
+    const plainWall = SCULPTED.has(b.id), gothic = !own && (plainWall || ((b.k === 'church' || b.k === 'tower') && (!b.wc || !!stoneC)));
     const tint = gothic ? SAND.clone().lerp(SOOT, r() * 0.8) : b.wc ? muted(css(b.wc)).lerp(WHITE, 0.12) : PLASTER[Math.floor(r() * PLASTER.length)].clone();
     if (!gothic) tint.offsetHSL((r() - 0.5) * 0.015, 0, (r() - 0.5) * 0.04);
     if (b.wc === 'darkgray' || b.wc === 'darkgrey') tint.set('#5b5c60');
+    const skin = tint.clone(); if (own) { tint.set(own.wall); skin.set(own.front); }
     const trimC = gothic ? tint.clone().multiplyScalar(1.05) : TRIM[Math.floor(r() * TRIM.length)];
     const wallMat = gothic ? T.stone : T.trim;
     const seed = r(), H = b.e - b.b, y0 = base + b.b, y1 = base + b.e;
@@ -117,6 +119,7 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
         };
         if (grounded) strip(gothic ? L.stone : L.blank, y0 - 4, y0, Math.max(1, Math.round(len / 3)), 1.2);
         const isParty = !isHole && party.has(i);
+        if (own && !isHole && isFront(b.id, p, q)) { const c = tint.clone(); tint.copy(skin); strip(own.stone ? L.stone : L.blank, y0, y1, Math.max(1, Math.round(len / 3)), Math.max(1, Math.round(H / 3.4))); tint.copy(c); return; }
         if (gothic) {
           const m = Math.max(1, Math.round(len / 3));
           if (b.k === 'tower' || H > 38 || len < 5) {
@@ -182,7 +185,7 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
       wallMat.v([x, y, z], [nx * k, roof.gnor[i + 1] * k, nz * k], x * nz - z * nx, y, tint);
     }
     if (b.k === 'roof') return;
-    if (!gothic && b.k !== 'church' && b.k !== 'shed' && grounded && b.s === 'hip' && !holes.length) {
+    if (!gothic && !own && b.k !== 'church' && b.k !== 'shed' && grounded && b.s === 'hip' && !holes.length) {
       const i = ring.reduce((m, p, j) => { const l = Math.hypot(ring[(j + 1) % ring.length][0] - p[0], ring[(j + 1) % ring.length][1] - p[1]); return !party.has(j) && l > m[1] ? [j, l] : m; }, [-1, 0]);
       const g = i[0] < 0 ? null : gableFor({ w: i[1], wall: H, roof: b.r, pick: (seed * 7.31) % 1 });
       if (g) { const p = ring[i[0]], q = ring[(i[0] + 1) % ring.length], d: P2 = [(q[0] - p[0]) / i[1], (q[1] - p[1]) / i[1]], inside = Math.min(area(ring) / i[1], i[1]) / 2; buildGable({ at: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], dir: d, out: [d[1], -d[0]], y: y1, w: i[1] - 0.3, reach: Math.min(inside * 1.05, (g.ridge / b.r) * inside * 1.15), g, wall: T.trim.v.bind(T.trim), tiles: rm.v.bind(rm), tint, trim: trimC, roof: rc.c }); }
