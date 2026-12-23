@@ -1,0 +1,16 @@
+import type { P2 } from '../data/geo.ts';
+
+/** Historia miejsca. Wchodzi tylko razem z tym, co opisuje, i ze źródłami przeczytanymi w całości. */
+export interface Story {
+  id: string; pl: string; cs: string; text: string;
+  /** Skąd się ogląda, w jakim promieniu działa `H`, na co patrzeć i jak wysoko nad gruntem. */
+  at: P2; r: number; look: P2; up: number; sources: [string, string][];
+}
+export const STORIES: Story[] = [
+  { id: 'orloj', pl: 'Zegar astronomiczny', cs: 'Pražský orloj', at: [698, -9], r: 13, look: [693, -21], up: 9, text: 'Złota ręka na rzymskich cyfrach pokazuje latem godzinę mniej niż zwykły zegar wyżej na wieży. Tamten przestawia się na czas letni, a Orloja się nie rusza.', sources: [['orloj.eu, bicie i mechanizm', 'https://www.orloj.eu/cs/orloj_bici_stroj.htm'], ['hrady.cz', 'https://www.hrady.cz/clanky/pravda-o-prazskem-orloji-aneb-jak-27-paru-oci-bdi-nad-jeho-chodem']] },
+  { id: 'wieża-mostowa', pl: 'Staromiejska wieża mostowa', cs: 'Staroměstská mostecká věž', at: [162, 63], r: 15, look: [186, 70], up: 24, text: 'Od strony miasta wieżę zdobią królowie, święci i herby. Przejdź pod bramą i porównaj: od rzeki jest prawie naga. Gotycką dekorację zniszczyła w 1648 roku szwedzka artyleria.', sources: [['Wikipedia (cs)', 'https://cs.wikipedia.org/wiki/Staroměstská_mostecká_věž']] },
+  { id: 'týn', pl: 'Kościół Tyński', cs: 'Chrám Matky Boží před Týnem', at: [752, -62], r: 16, look: [816, -95], up: 40, text: 'Aureolę Madonny między wieżami zrobiono podobno z kielicha husytów. Stał tu nad posągiem króla Jerzego, aż w 1623 roku zdjęto oba. W 2017 roku na fasadę wrócił nowy złoty kielich.', sources: [['Kudy z nudy', 'https://www.kudyznudy.cz/aktivity/tynsky-chram'], ['Wikipedia (cs)', 'https://cs.wikipedia.org/wiki/Chrám_Matky_Boží_před_Týnem']] },
+  { id: 'wieże-malostrańskie', pl: 'Małostrańskie wieże mostowe', cs: 'Malostranské mostecké věže', at: [-275, -42], r: 15, look: [-296, -56], up: 22, text: 'Niższa wieża ma romański rdzeń i jest starsza od mostu Karola. Wyższą zaczęto budować w 1464 roku. Ma nisze, zapewne na posągi, ale nigdy ich nie wstawiono. Do dziś są puste.', sources: [['prague.eu', 'https://prague.eu/cs/objevujte/malostranske-mostecke-veze/'], ['Wikipedia (cs)', 'https://cs.wikipedia.org/wiki/Malostranské_mostecké_věže']] },
+  { id: 'dzwonnica', pl: 'Dzwonnica św. Mikołaja', cs: 'Svatomikulášská městská zvonice', at: [-490, -156], r: 17, look: [-526, -115], up: 45, text: 'Ta dzwonnica należała do miasta, nie do kościoła. Strażnik wskazywał z niej kierunek pożaru czerwoną chorągwią, a nocą latarnią. Do 1989 roku tajna policja śledziła stąd zachodnie ambasady.', sources: [['prague.eu', 'https://prague.eu/cs/objekt/mista/175/svatomikulasska-mestska-zvonice'], ['Kudy z nudy', 'https://www.kudyznudy.cz/aktuality/v-mikulasske-vezi-je-zpristupnena-pozorovatelna-st']] },
+  { id: 'skrzydło', pl: 'Brakujące skrzydło ratusza', cs: 'Chybějící křídlo radnice', at: [715, -45], r: 12, look: [692, -50], up: 5, text: 'Puste miejsce przy wieży to ślad wojny. Stało tu neogotyckie skrzydło ratusza, zniszczone podczas powstania w maju 1945 roku. Konkursy na odbudowę ogłaszano kilka razy, ale nic nie powstało.', sources: [['prague.eu', 'https://prague.eu/cs/objevujte/staromestska-radnice-s-orlojem/'], ['Wikipedia (cs)', 'https://cs.wikipedia.org/wiki/Staroměstské_náměstí']] },
+];

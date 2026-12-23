@@ -1,15 +1,16 @@
 import { MAP, clockText, onMap, periodAt, signLight } from './menuModel.ts';
 import { PLACES } from './places.ts';
 import type { Place } from './places.ts';
+import type { Story } from '../story/stories.ts';
 
 /** To, czym menu steruje; samo nie zna gry. */
 export interface Controls {
   weathers: readonly string[]; weather(): string; setWeather(w: string): void; cover(): number;
   times: Readonly<Record<string, number>>; hour(): number; /** od razu, przy przeciąganiu */ scrub(h: number): void; /** z przewinięciem nieba */ sweepTo(h: number): void; flowing(): boolean; setFlowing(v: boolean): void; pragueHour(): number;
   muted(): boolean; toggleSound(): void; qualities: Readonly<Record<string, string>>; quality(): string; setQuality(q: string): void;
-  here(): { x: number; z: number; name: string; pl: string }; go(p: Place): void; resume(): void; auto(): void; city: HTMLCanvasElement; cityBox: { x: number; z: number; w: number; h: number };
+  here(): { x: number; z: number; name: string; pl: string }; go(p: Place): void; resume(): void; auto(): void; stories: readonly Story[]; known(id: string): boolean; goStory(s: Story): void; city: HTMLCanvasElement; cityBox: { x: number; z: number; w: number; h: number };
 }
-const KEYS: [string, string][] = [['W A S D', 'ruch'], ['mysz', 'rozglądanie'], ['Shift', 'szybciej'], ['kółko', 'przybliżenie'], ['E', 'rower, tramwaj, statek, krzesło'], ['T', 'spacer bez sterowania'], ['C', 'widok zza pleców'], ['P', 'zdjęcie'], ['B', 'dzwonek roweru'], ['M', 'dźwięk'], ['Esc', 'mapa i ustawienia']];
+const KEYS: [string, string][] = [['W A S D', 'ruch'], ['mysz', 'rozglądanie'], ['Shift', 'szybciej'], ['kółko', 'przybliżenie'], ['E', 'rower, tramwaj, statek, krzesło'], ['H', 'historia miejsca'], ['T', 'spacer bez sterowania'], ['C', 'widok zza pleców'], ['P', 'zdjęcie'], ['B', 'dzwonek roweru'], ['M', 'dźwięk'], ['Esc', 'mapa i ustawienia']];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 const button = (cls: string, text: string, f: () => void) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = f; return b; };
@@ -17,7 +18,7 @@ let ids = 0;
 
 export class Menu {
   private readonly c: Controls; private readonly strip: HTMLElement; private readonly host: HTMLElement; private open: { name: string; plate: HTMLElement; from: HTMLButtonElement } | null = null;
-  private readonly values: (() => void)[] = []; private live: (() => void)[] = [];
+  private readonly values: (() => void)[] = []; private live: (() => void)[] = []; private tab: 'miejsca' | 'historie' = 'miejsca';
   constructor(c: Controls, strip: HTMLElement, host: HTMLElement) {
     this.c = c; this.strip = strip; this.host = host;
     const row = el('div', 'settings'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Ustawienia');
@@ -60,15 +61,25 @@ export class Menu {
   /** Mapa i lista miejsc od zachodu na wschód. */
   fill() {
     const c = this.c, here = c.here(), sign = el('header', 'plate red sign small'), h = el('h2', '', here.name || 'Praha'); h.lang = 'cs'; sign.append(h, el('p', '', here.pl || 'Tu jesteś'));
-    const board = el('div', 'plate white board'), left = el('div', 'left'), map = el('canvas', 'city'), acts = el('div', 'acts'), list = el('ol', 'places'), title = el('h3', '', 'Dokąd teraz?'), places = [...PLACES].sort((a, b) => a.at[0] - b.at[0]); map.setAttribute('aria-hidden', 'true'); title.id = 'dokąd'; list.setAttribute('aria-labelledby', 'dokąd');
+    const board = el('div', 'plate white board'), left = el('div', 'left'), map = el('canvas', 'city'), acts = el('div', 'acts'), list = el('ol', 'places'), tales = this.tab === 'historie', places = [...(tales ? c.stories : PLACES)].sort((a, b) => a.at[0] - b.at[0]); map.setAttribute('aria-hidden', 'true'); list.setAttribute('aria-label', tales ? 'Historie, od zachodu na wschód' : 'Miejsca, od zachodu na wschód');
+    const unfold = (li: HTMLElement, b: HTMLButtonElement, s: Story) => {
+      const was = li.querySelector('.told'); list.querySelectorAll('.told').forEach((o) => o.remove()); list.querySelectorAll('[aria-expanded]').forEach((o) => o.setAttribute('aria-expanded', 'false')); if (was) return;
+      const d = el('div', 'told'), src = el('p', 'sources', 'Źródła: '); s.sources.forEach(([t, u], k) => { const a = el('a', '', t); a.href = u; a.target = '_blank'; a.rel = 'noreferrer'; if (k) src.append(', '); src.append(a); });
+      const go = button('link', 'Idę tam', () => c.goStory(s)); go.setAttribute('aria-label', `Idę tam: ${s.pl}`); d.append(el('p', '', s.text), go, src); li.append(d); b.setAttribute('aria-expanded', 'true'); li.scrollIntoView({ block: 'nearest' });
+    };
     let lit = -1; const draw = () => this.draw(map, places, lit, here), light = (i: number) => { if (i !== lit) { lit = i; [...list.children].forEach((o, k) => o.classList.toggle('lit', k === i)); draw(); } };
     const near = (e: PointerEvent) => { const r = map.getBoundingClientRect(); let best = -1, d = 22; places.forEach((p, i) => { const [u, v] = onMap(p.at), q = Math.hypot(u * r.width - (e.clientX - r.left), v * r.height - (e.clientY - r.top)); if (q < d) { d = q; best = i; } }); return best; };
-    map.onpointermove = (e) => { const i = near(e); map.style.cursor = i < 0 ? '' : 'pointer'; light(i); }; map.onpointerleave = () => light(-1); map.onclick = (e) => { const i = near(e as PointerEvent); if (i >= 0) c.go(places[i]); };
-    places.forEach((p, i) => { const li = el('li'), b = button('', '', () => c.go(p)), cs = el('span', 'cs', p.name); cs.lang = 'cs'; b.append(el('i', 'number', String(i + 1)), el('b', '', p.pl), cs); b.onpointerenter = b.onfocus = () => light(i); b.onpointerleave = b.onblur = () => light(-1); li.append(b); list.append(li); });
+    map.onpointermove = (e) => { const i = near(e); map.style.cursor = i < 0 ? '' : 'pointer'; light(i); }; map.onpointerleave = () => light(-1); map.onclick = (e) => { const i = near(e as PointerEvent); if (i >= 0) (list.children[i].querySelector('button') as HTMLButtonElement).click(); };
+    places.forEach((p, i) => { const li = el('li'), story = 'text' in p ? p : null, b = button('', '', () => (story ? unfold(li, b, story) : c.go(p as Place))), cs = el('span', 'cs', story ? story.cs : (p as Place).name); cs.lang = 'cs'; if (story) b.setAttribute('aria-expanded', 'false'); b.append(el('i', 'number', String(i + 1)), el('b', '', p.pl), cs); if (story && c.known(story.id)) b.append(el('span', 'seen', 'już znasz')); b.onpointerenter = b.onfocus = () => light(i); b.onpointerleave = b.onblur = () => light(-1); li.append(b); list.append(li); });
     const back = button('plate blue', 'Wracam na spacer', () => c.resume()); back.append(el('kbd', '', 'Esc')); const drift = button('link', 'Spacer bez sterowania', () => c.auto()); drift.append(el('kbd', '', 'T')); acts.append(back, drift);
-    left.append(map, acts); const right = el('section'); right.append(title, list); board.append(left, right); this.host.replaceChildren(sign, board); draw(); this.light();
+    left.append(map, acts); const right = el('section'); right.append(this.tabs(), list); board.append(left, right); this.host.replaceChildren(sign, board); draw(); this.light();
   }
-  private draw(m: HTMLCanvasElement, places: Place[], lit: number, here: { x: number; z: number }) {
+  private tabs(): HTMLElement {
+    const f = el('fieldset', 'tabs'), name = `lista-${++ids}`; f.append(el('legend', 'sr', 'Dokąd teraz?'));
+    for (const [v, t] of [['miejsca', 'Miejsca'], ['historie', 'Historie']] as const) { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = name; i.checked = v === this.tab; i.onchange = () => { this.tab = v; this.fill(); this.host.querySelector<HTMLElement>('.tabs input:checked')?.focus(); }; l.append(i, el('span', '', t)); f.append(l); }
+    return f;
+  }
+  private draw(m: HTMLCanvasElement, places: readonly (Place | Story)[], lit: number, here: { x: number; z: number }) {
     const w = m.clientWidth || 600, h = (w * MAP.h) / MAP.w, d = Math.min(2, devicePixelRatio), g = m.getContext('2d')!, c = this.c, k = c.city.width / c.cityBox.w; m.width = w * d; m.height = h * d; g.scale(d, d);
     g.filter = 'saturate(.35) brightness(1.1)'; g.drawImage(c.city, (MAP.x - c.cityBox.x) * k, (MAP.z - c.cityBox.z) * k, MAP.w * k, MAP.h * k, 0, 0, w, h); g.filter = 'none'; g.textAlign = 'center'; g.textBaseline = 'middle';
     // Znaczniki, które by się nakryły, rozsuwają się, także od kropki „tu jesteś”; cienka kreska prowadzi do właściwego punktu.

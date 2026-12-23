@@ -44,7 +44,7 @@ describe('kolizje', () => {
     }
   });
   test('most Karola da się przejść w całości', () => {
-    const route: [number, number][] = [[-300, -52], [-275, -42], [-160, -4.5], [-128, 4.7], [181, 68], [212, 75], [225, 78]];
+    const route: [number, number][] = [[-303, -48], [-288, -46.5], [-275, -42], [-160, -4.5], [-128, 4.7], [181, 68], [212, 75], [225, 78]];
     let p = route[0], y = world.groundAt(p[0], p[1], terrain.heightAt(...p));
     for (const goal of route.slice(1)) for (let i = 0; i < 900 && Math.hypot(goal[0] - p[0], goal[1] - p[1]) > 1.2; i++) {
       const L = Math.hypot(goal[0] - p[0], goal[1] - p[1]);

@@ -29,3 +29,7 @@ test('trasa z Rynku na Malą Stranę prowadzi przez most Karola', () => {
   expect(path.length).toBeGreaterThan(10);
   expect(path.filter((p) => deck.contains(p.x, p.z)).length).toBeGreaterThan(1);
 });
+test('z mostu na Malą Stranę idzie się przez bramę między wieżami, a nie tyłami', () => {
+  const r = g.route([-270, -40], [-330, -54], world.groundAt(-270, -40, 1e9)); expect(r.length).toBeGreaterThan(2);
+  expect(r.some((p) => p.x < -291 && p.x > -302 && Math.abs(p.z + 47.6) < 2.5)).toBe(true); expect(Math.min(...r.map((p) => p.z))).toBeGreaterThan(-62);
+});

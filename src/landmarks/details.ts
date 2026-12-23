@@ -65,6 +65,8 @@ export class Kit {
     if (o.crown) this.gold.push(part(new THREE.CylinderGeometry(0.13 * k, 0.11 * k, 0.12 * k, 8, 1, true), '#ffffff', { p: [u, y + 1.78 * k, d] })); if (o.staff) this.gold.push(box(0.03 * k, 1.7 * k, 0.03 * k, '#ffffff', u + 0.34 * k, y + 0.2 * k, d + 0.2 * k));
     to.push(turn([[0, -0.5 * k], [0.12 * k, -0.4 * k], [0.36 * k, -0.08 * k], [0.36 * k, 0], [0, 0]], PALE, u, y, d, 8)); if (o.canopy) { to.push(turn([[0.4 * k, 0], [0.36 * k, 0.25 * k], [0.12 * k, 0.4 * k], [0.03 * k, 1.1 * k], [0, 1.15 * k]], PALE, u, y + 1.98 * k, d, 6)); }
   }
+  /** Pusta nisza na posąg: ciemna wnęka, konsola i baldachim. */
+  niche(u: number, y: number, h: number) { const k = h / 1.8; this.window(u, y, 0.8 * k, 1.95 * k, { pane: '#3a342b', frame: 0.1, bars: 0 }); this.stone.push(turn([[0, -0.5 * k], [0.12 * k, -0.4 * k], [0.36 * k, -0.08 * k], [0.36 * k, 0], [0, 0]], PALE, u, y, 0.3, 8), turn([[0.4 * k, 0], [0.36 * k, 0.25 * k], [0.12 * k, 0.4 * k], [0.03 * k, 1.1 * k], [0, 1.15 * k]], PALE, u, y + 1.98 * k, 0.3, 6)); }
   shield(u: number, y: number, d: number, s: number, c: string) { const q = new THREE.Shape(); q.moveTo(-0.5, 1); q.lineTo(0.5, 1); q.lineTo(0.5, 0.45); q.quadraticCurveTo(0.45, 0.1, 0, -0.1); q.quadraticCurveTo(-0.45, 0.1, -0.5, 0.45); this.plain.push(part(new THREE.ExtrudeGeometry(q, { depth: 0.12, bevelEnabled: false }), c, { p: [u, y, d], s: [s, s, 1] })); this.stone.push(part(new THREE.ExtrudeGeometry(q, { depth: 0.1, bevelEnabled: false }), PALE, { p: [u, y - 0.06 * s, d - 0.04], s: [s * 1.16, s * 1.12, 1] })); }
 }
 
@@ -136,7 +138,16 @@ export function createDetails(city: CityData, bases: ArrayLike<number>, mat: Mat
     for (const f of facesOf(top.ring, 6)) k.at(f, y, () => { k.battlement(f.w - 1.6, 30.9, -0.2); for (let i = 0; i < 6; i++) k.window(-f.w / 2 + 1.6 + ((f.w - 3.2) * (i + 0.5)) / 6, 26.6, 0.85, 3, { frame: 0.12, pane: '#6d6250' }); });
     // Ostrołukowy przejazd na osi mostu.
     for (const f of facesOf(t.ring, 6)) if (Math.abs(f.nx) > 0.9) k.at(f, y, () => { const g = new THREE.Shape(); g.moveTo(-3.7, 0); g.lineTo(-3.7, 9.2); g.lineTo(3.7, 9.2); g.lineTo(3.7, 0); g.lineTo(3.1, 0); g.lineTo(3.1, 3.4); g.absarc(-3.1, 3.4, 6.2, 0, Math.PI / 3, false); g.absarc(3.1, 3.4, 6.2, (Math.PI * 2) / 3, Math.PI, false); g.lineTo(-3.1, 0); k.stone.push(part(new THREE.ExtrudeGeometry(g, { depth: 0.7, bevelEnabled: false, curveSegments: 12 }), STONE, { p: [0, 0, -0.72] })); });
-    const q = get(L.msTower); for (const f of facesOf(q.ring, 6)) k.at(f, q.y, () => { k.course(f.w, 9.2); k.course(f.w, 17); for (const s of [-1, 1]) { k.window(s * 2.2, 11, 1.1, 4.2); k.window(s * 2.2, 18.8, 1.05, 4); } if (Math.abs(f.nx) > 0.7) { k.figure(0, 12, 0.45, 2.2, '#8c7f68', { canopy: true }); for (const [u, c] of [[-0.55, '#a3231d'], [0.55, '#d8a72c']] as const) k.shield(u, 19.8, 0.2, 0.75, c); } });
+    // Dwie strony wzdłuż drogi mają po trzy nisze, które nigdy nie doczekały się posągów; obok stoi brama.
+    const q = get(L.msTower); for (const f of facesOf(q.ring, 6)) k.at(f, q.y, () => {
+      k.course(f.w, 9.2); k.course(f.w, 13.4); if (Math.abs(f.nx) < 0.7) { for (const s of [-1, 1]) k.window(s * 2.2, 15, 1, 3.4, { bars: 0 }); return; }
+      k.window(0, 10.2, 0.8, 1.9, { bars: 0 }); for (const s of [-1, 1]) k.window(s * 1.35, 14.3, 0.3, 1.3, { bars: 0, frame: 0.06 });
+      k.niche(0, 16.2, 2.5); for (const s of [-1, 1]) { k.niche(s * 2.9, 14.8, 2.1); for (const u of [0.62, 2.2, 3.6]) k.pinnacle(s * u, u === 0.62 ? 19.6 : 17.4, 0.3, 3.4, 0.3, DARK); }
+    });
+    for (const [x, nx] of [[-291.5, 1], [-301.5, -1]]) k.at({ x, z: -47.4, nx, nz: 0 }, q.y, () => {
+      const W = 7.4, H = 11, g = new THREE.Shape(); g.moveTo(-W / 2, 0); g.lineTo(-W / 2, H); g.lineTo(W / 2, H); g.lineTo(W / 2, 0); g.lineTo(2.75, 0); g.lineTo(2.75, 4.2); g.quadraticCurveTo(2.5, 6.9, 0, 8.3); g.quadraticCurveTo(-2.5, 6.9, -2.75, 4.2); g.lineTo(-2.75, 0); g.closePath();
+      k.stone.push(part(new THREE.ExtrudeGeometry(g, { depth: 0.9, bevelEnabled: false, curveSegments: 10 }), STONE, { p: [0, 0, -0.5] })); for (let i = 0; i < 5; i++) k.stone.push(box(0.85, 0.95, 0.7, STONE, -W / 2 + 0.45 + i * 1.62, H, 0)); k.stone.push(box(W, 0.2, 1.15, DARK, 0, H - 0.1, 0));
+    });
     const m = get(L.bridgeSmall); for (const f of facesOf(m.ring, 6)) k.at(f, m.y, () => { k.battlement(f.w - 1.6, 28.9, -0.2); k.course(f.w, 25.5); for (let i = 0; i < 6; i++) k.window(-f.w / 2 + 1.5 + ((f.w - 3) * (i + 0.5)) / 6, 26.1, 0.8, 2.2, { frame: 0.12, pane: '#6d6250' }); });
     finish(k); }
 

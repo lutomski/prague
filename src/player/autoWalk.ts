@@ -4,7 +4,7 @@ import { turn } from './controller.ts';
 import type { Intent, Player } from './controller.ts';
 
 /** Przystanki trasy spacerowej tam i z powrotem. */
-export const STOPS: P2[] = [[745, -40], [186, 70], [-30, 27], [-296, -52], [-540, -120]];
+export const STOPS: P2[] = [[745, -40], [186, 70], [-30, 27], [-305, -48.5], [-540, -120]];
 /** Spokojny spacer bez sterowania: idzie między przystankami i rozgląda się dookoła. */
 export class AutoWalk {
   active = false;
