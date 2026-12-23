@@ -54,6 +54,8 @@ export class WalkGraph {
     this.edges.forEach((e, i) => { nodes[e.a].edges.push(i); nodes[e.b].edges.push(i); });
   }
 
+  /** Miejsce poza siecią, do którego da się dojść wprost. */
+  straight(a: Spot, b: P2): Spot | null { return this.world.clearLine([a.x, a.z], b, a.y + 0.2) ? { x: b[0], z: b[1], y: this.world.groundAt(b[0], b[1], a.y + 0.5) } : null; }
   point(e: Edge, t: number, off: number): Spot {
     const a = this.nodes[e.a], b = this.nodes[e.b], nx = -(b.z - a.z) / e.len, nz = (b.x - a.x) / e.len;
     return { x: a.x + (b.x - a.x) * t + nx * off, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t + nz * off };

@@ -18,6 +18,7 @@ import { Trams, tramLights } from './life/trams.ts';
 import { createTransit } from './world/transit.ts';
 import { Gaze, Guide, whereIs } from './story/guide.ts';
 import type { Target } from './story/guide.ts';
+import { ROUTE, Route } from './story/route.ts';
 import { STORIES } from './story/stories.ts';
 import type { Story } from './story/stories.ts';
 import { Tale } from './ui/tale.ts';
@@ -135,17 +136,21 @@ async function main() {
   };
   const lock = () => { try { const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* rozglądanie działa też przeciąganiem */ } };
   const showMenu = (v: boolean) => { menu.hidden = !v; panel.closePlate(false); showStrip(v); $('hud').classList.toggle('off', v); canvas.tabIndex = v ? -1 : 0; if (v) { keys.clear(); panel.fill(); panel.refresh(); menu.querySelector<HTMLElement>('.blue')?.focus(); } else canvas.focus(); };
-  const teleport = (p: (typeof PLACES)[number], ground?: number) => { gaze.cancel(); onward = false; if (bike) dismount(); voyage.abandon(); tram.abandon(); sitting.abandon(); people.reserved = null; const y = ground ?? (p.name === 'Karlův most' ? charles.heightAt(...p.at) : world.groundAt(p.at[0], p.at[1], -1e9)), s = world.freeSpot(p.at[0], p.at[1], y, 0.4); player.x = s[0]; player.z = s[1]; player.y = world.groundAt(s[0], s[1], y + 0.5); if (p.look) player.yaw = player.heading = Math.atan2(s[0] - p.look[0], s[1] - p.look[1]); player.pitch = 0.06; auto.stop(); auto.lost = false; shownPlace = ''; placeT = 0; showMenu(false); lock(); };
+  const teleport = (p: (typeof PLACES)[number], ground?: number) => { gaze.cancel(); onward = false; route.end(); guide.card = null; if (bike) dismount(); voyage.abandon(); tram.abandon(); sitting.abandon(); people.reserved = null; const y = ground ?? (p.name === 'Karlův most' ? charles.heightAt(...p.at) : world.groundAt(p.at[0], p.at[1], -1e9)), s = world.freeSpot(p.at[0], p.at[1], y, 0.4); player.x = s[0]; player.z = s[1]; player.y = world.groundAt(s[0], s[1], y + 0.5); if (p.look) player.yaw = player.heading = Math.atan2(s[0] - p.look[0], s[1] - p.look[1]); player.pitch = 0.06; auto.stop(); auto.lost = false; shownPlace = ''; placeT = 0; showMenu(false); lock(); };
   // Historie miejsc: karta tylko na życzenie, a wzrok obraca się raz, gdy gość o nią poprosi.
   let onward = false; const calm = matchMedia('(prefers-reduced-motion: reduce)'), gaze = new Gaze(), known = new Set<string>();
   try { for (const s of (localStorage.getItem('praga-historie') ?? '').split(',')) if (s) known.add(s); } catch { /* jw. */ }
   const guide = new Guide(STORIES, known), target = (s: Story): Target => [s.look[0], s.look[1], terrain.heightAt(...s.look) + s.up], guest = () => ({ x: player.x, z: player.z, speed: player.speed, bike: !!bike, aboard: voyage.active || tram.active });
+  const route = new Route(ROUTE.stops), stroll = () => { if (route.goal) auto.to(player, route.goal.at); else auto.start(player); };
+  const read = (s: Story) => { try { localStorage.setItem('praga-historie', [...known].join()); } catch { /* jw. */ } if (!calm.matches && player.speed < 2 && !bike) gaze.to(player, target(s)); tale.show(null, s, whereIs(player, target(s))); };
   const tell = () => {
     const had = guide.card, s = guide.toggle();
-    if (s) { try { localStorage.setItem('praga-historie', [...known].join()); } catch { /* jw. */ } if (auto.active) { auto.stop(); onward = true; } if (!calm.matches && player.speed < 2 && !bike) gaze.to(player, target(s)); }
-    else if (had && onward) { onward = false; auto.start(player); }
-    tale.show(guide.offer, guide.card, s ? whereIs(player, target(s)) : null);
+    if (s) { if (auto.active) { auto.stop(); onward = true; } read(s); return; }
+    if (had && onward) { onward = false; stroll(); }
+    tale.show(guide.offer, null, null);
   };
+  // Trasa: gość dochodzi sam, na przystanku otwiera się karta, a `T` prowadzi dalej.
+  const goRoute = () => { if (Math.hypot(player.x - ROUTE.from[0], player.z - ROUTE.from[1]) > 260) teleport({ ...PLACES[0], at: ROUTE.from }); else { sitting.abandon(); people.reserved = null; voyage.abandon(); tram.abandon(); showMenu(false); lock(); } guide.card = null; route.begin(); stroll(); };
   const tale = new Tale($('tale'), $('voice'), () => { tell(); canvas.focus(); });
   const goStory = (s: Story) => { teleport({ name: s.cs, pl: s.pl, at: s.at, r: s.r, look: s.look }, world.groundAt(s.at[0], s.at[1], 1e9)); guide.card = null; guide.update(0.1, guest()); if (guide.near) tell(); };
   const showStrip = (v: boolean) => { strip.classList.toggle('off', !v); };
@@ -153,7 +158,7 @@ async function main() {
     weathers: Object.keys(WEATHERS), weather: () => weather, setWeather: (w) => setWeather(w as Weather), cover: () => air.now.cover,
     times: TIMES, hour: () => clock.hour, scrub: (h) => { clock.set(h); nudged = 0.6; remember(h); }, sweepTo: (h) => { clock.to(h); remember(h); }, flowing: () => clock.flowing, setFlowing: (v) => { clock.flowing = v; remember(clock.hour); }, pragueHour: () => { const p = pragueTime(); return p.h + p.m / 60; },
     muted: () => sound.muted, toggleSound: () => sound.toggle(), qualities: { niska: 'niski', średnia: 'średni', wysoka: 'wysoki' }, quality: () => quality, setQuality: (q) => setQuality(q as Quality),
-    here: () => ({ x: player.x, z: player.z, ...(finder.at(player.x, player.z) ?? { name: 'Praha', pl: '' }) }), go: (p) => teleport(p), stories: STORIES, known: (id) => known.has(id), goStory, resume: () => { showMenu(false); lock(); }, auto: () => { sitting.abandon(); people.reserved = null; auto.start(player); showMenu(false); lock(); }, city: map.map, cityBox: map.box,
+    here: () => ({ x: player.x, z: player.z, ...(finder.at(player.x, player.z) ?? { name: 'Praha', pl: '' }) }), go: (p) => teleport(p), stories: STORIES, known: (id) => known.has(id), goStory, resume: () => { showMenu(false); lock(); }, route: { name: ROUTE.name, stops: ROUTE.stops, active: () => route.active, toggle: () => { if (route.active) { route.end(); auto.stop(); panel.fill(); } else goRoute(); } }, auto: () => { route.end(); sitting.abandon(); people.reserved = null; auto.start(player); showMenu(false); lock(); }, city: map.map, cityBox: map.box,
   }, strip, menu);
   new ResizeObserver(() => document.body.style.setProperty('--strip', `${strip.offsetHeight}px`)).observe(strip);
 
@@ -175,7 +180,7 @@ async function main() {
     if (/^(Key[WASD]|Arrow)/.test(e.code)) { auto.stop(); auto.lost = false; onward = false; gaze.cancel(); if (e.code.startsWith('Arrow')) e.preventDefault(); }
     if (e.code === 'KeyE') { const chair = nearSeat(); if (sitting.active) sitting.stand(); else if (tram.active) tram.leave(player); else if (!bike && !voyage.active && tram.near(player)) { auto.stop(); auto.lost = false; tram.board(player, tram.near(player)!); sound.chime(); } else if (voyage.active) voyage.leave(total); else if (!bike && voyage.canBoard(player, total)) { auto.stop(); voyage.board(player, total); } else if (bike) dismount(); else { const b = nearBike(); if (b) mount(b); else if (chair) { auto.stop(); auto.lost = false; people.reserved = chair; sitting.sit(player, chair); sound.cup(); } } }
     if (/^(Key[WASD]|Arrow)/.test(e.code) && sitting.settled) sitting.stand();
-    if (e.code === 'KeyT' && !voyage.active && !sitting.active && !tram.active) { if (auto.active) auto.stop(); else auto.start(player); }
+    if (e.code === 'KeyT' && !voyage.active && !sitting.active && !tram.active) { if (auto.active) auto.stop(); else { guide.card = null; onward = false; gaze.cancel(); stroll(); } }
     if (e.code === 'KeyH') tell();
     if (e.code === 'KeyC') behind = !behind;
     if (e.code === 'KeyM') sound.toggle();
@@ -224,6 +229,7 @@ async function main() {
     fall.update(dt, total, air.now.rain, air.now.flakes);
     if (playing) {
       const f = (keys.down('KeyW', 'ArrowUp') ? 1 : 0) - (keys.down('KeyS', 'ArrowDown') ? 1 : 0), s = (keys.down('KeyD', 'ArrowRight') ? 1 : 0) - (keys.down('KeyA', 'ArrowLeft') ? 1 : 0), i = menu.hidden === false ? { forward: 0, side: 0, fast: false } : auto.active ? auto.steer(player, dt) : { forward: f, side: s, fast: keys.down('ShiftLeft', 'ShiftRight') };
+      if (auto.arrived) { auto.arrived = false; const s = route.arrive(); if (s) read(guide.open(s)); }
       if (sitting.active) { sitting.update(dt, player, 1.68); if (!sitting.active) people.reserved = null; } else if (tram.active) tram.update(dt, i, player); else if (voyage.active) voyage.update(dt, total, i, player); else player.update(dt, i); steering += (-i.side * 0.35 / (1 + player.speed * 0.4) - steering) * (1 - Math.exp(-dt * 7));
       if (bike && auto.active) player.yaw += Math.atan2(Math.sin(player.heading - player.yaw), Math.cos(player.heading - player.yaw)) * (1 - Math.exp(-dt * 1.5));
       if (menu.hidden) gaze.step(dt, player);
@@ -257,7 +263,7 @@ async function main() {
     if (playing && (mapT -= dt) < 0) {
       mapT = 0.066; if (menu.hidden) { guide.update(0.066, guest()); if (!guide.card) onward = false; tale.show(guide.offer, guide.card, guide.card ? whereIs(player, target(guide.card)) : null); } map.draw(p.x, p.z, p.yaw, props.bikes);
       const b = riding || voyage.active || sitting.active || tram.active ? null : nearBike(), chair = b || p.speed > 2.4 ? null : nearSeat(), sea = riding || sitting.active ? null : tram.active ? tramHint() : boatHint() ?? (voyage.active || auto.active ? null : tramHint()); if (sitting.settled) satFor += 0.066; else satFor = 0;
-      say(sitting.active ? (sitting.settled && satFor < 5 ? '<kbd>E</kbd>Wstaję' : null) : sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : chair && !auto.active ? `<kbd>E</kbd>${chair.place ? `Siadam: ${html(chair.place)}` : 'Siadam na ławce'}` : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
+      say(sitting.active ? (sitting.settled && satFor < 5 ? '<kbd>E</kbd>Wstaję' : null) : sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : route.goal && !auto.active && !auto.lost && (p.speed < 0.3 || total % 40 < 5) ? `<kbd>T</kbd>Idziemy dalej: ${html(route.goal.pl)}` : chair && !auto.active ? `<kbd>E</kbd>${chair.place ? `Siadam: ${html(chair.place)}` : 'Siadam na ławce'}` : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
       const t = now24(), river_ = voyage.active ? 1 : Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
       sound.update({ crowd: Math.max(0.15, rynek, most) * air.now.walkers * (0.12 + 0.88 * life.walkers), night: scenery.lamps, river: river_, trees: Math.max(0.15, 1 - Math.hypot(p.x + 200, p.z - 60) / 160), tram: trams.nearest, busker: dry ? Math.hypot(p.x - spot[0], p.z - spot[1]) : Infinity, rain: air.now.rain, snow: air.now.snow, moving: p.speed, bike: riding, travelled: p.travelled }, t.h, clock.sweeping ? 1 : t.m);
     }
@@ -272,6 +278,6 @@ async function main() {
   renderer.setAnimationLoop(frame);
   const go = (t: string, bikeStart: boolean) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plate blue'; b.textContent = t; b.onclick = () => begin(bikeStart); return b; };
   $('actions').replaceChildren(go('Idę pieszo', false), go('Biorę rower', true)); $('actions').querySelector('button')?.focus();
-  if (import.meta.env.DEV) Object.assign(window, { P: { guide, tell, goStory, crowd, setWeather, sitting, tram, transit, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
+  if (import.meta.env.DEV) Object.assign(window, { P: { guide, route, goRoute, tell, goStory, crowd, setWeather, sitting, tram, transit, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
 }
 main().catch(fail);

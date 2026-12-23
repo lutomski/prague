@@ -8,7 +8,7 @@ export interface Controls {
   weathers: readonly string[]; weather(): string; setWeather(w: string): void; cover(): number;
   times: Readonly<Record<string, number>>; hour(): number; /** od razu, przy przeciąganiu */ scrub(h: number): void; /** z przewinięciem nieba */ sweepTo(h: number): void; flowing(): boolean; setFlowing(v: boolean): void; pragueHour(): number;
   muted(): boolean; toggleSound(): void; qualities: Readonly<Record<string, string>>; quality(): string; setQuality(q: string): void;
-  here(): { x: number; z: number; name: string; pl: string }; go(p: Place): void; resume(): void; auto(): void; stories: readonly Story[]; known(id: string): boolean; goStory(s: Story): void; city: HTMLCanvasElement; cityBox: { x: number; z: number; w: number; h: number };
+  here(): { x: number; z: number; name: string; pl: string }; go(p: Place): void; resume(): void; auto(): void; stories: readonly Story[]; known(id: string): boolean; goStory(s: Story): void; route: { name: string; stops: readonly Story[]; active(): boolean; toggle(): void }; city: HTMLCanvasElement; cityBox: { x: number; z: number; w: number; h: number };
 }
 const KEYS: [string, string][] = [['W A S D', 'ruch'], ['mysz', 'rozglądanie'], ['Shift', 'szybciej'], ['kółko', 'przybliżenie'], ['E', 'rower, tramwaj, statek, krzesło'], ['H', 'historia miejsca'], ['T', 'spacer bez sterowania'], ['C', 'widok zza pleców'], ['P', 'zdjęcie'], ['B', 'dzwonek roweru'], ['M', 'dźwięk'], ['Esc', 'mapa i ustawienia']];
 
@@ -72,7 +72,8 @@ export class Menu {
     map.onpointermove = (e) => { const i = near(e); map.style.cursor = i < 0 ? '' : 'pointer'; light(i); }; map.onpointerleave = () => light(-1); map.onclick = (e) => { const i = near(e as PointerEvent); if (i >= 0) (list.children[i].querySelector('button') as HTMLButtonElement).click(); };
     places.forEach((p, i) => { const li = el('li'), story = 'text' in p ? p : null, b = button('', '', () => (story ? unfold(li, b, story) : c.go(p as Place))), cs = el('span', 'cs', story ? story.cs : (p as Place).name); cs.lang = 'cs'; if (story) b.setAttribute('aria-expanded', 'false'); b.append(el('i', 'number', String(i + 1)), el('b', '', p.pl), cs); if (story && c.known(story.id)) b.append(el('span', 'seen', 'już znasz')); b.onpointerenter = b.onfocus = () => light(i); b.onpointerleave = b.onblur = () => light(-1); li.append(b); list.append(li); });
     const back = button('plate blue', 'Wracam na spacer', () => c.resume()); back.append(el('kbd', '', 'Esc')); const drift = button('link', 'Spacer bez sterowania', () => c.auto()); drift.append(el('kbd', '', 'T')); acts.append(back, drift);
-    left.append(map, acts); const right = el('section'); right.append(this.tabs(), list); board.append(left, right); this.host.replaceChildren(sign, board); draw(); this.light();
+    left.append(map, acts); const right = el('section'); right.append(this.tabs());
+    if (tales) { const r = el('div', 'route'), on = c.route.active(), b = button('link', on ? 'Kończę trasę' : 'Prowadź mnie', () => c.route.toggle()); r.append(el('b', '', c.route.name), el('p', '', `${c.route.stops.length} przystanków, około 25 minut. Spacer prowadzi sam, a na każdym czeka historia.`), b); right.append(r); } right.append(list); board.append(left, right); this.host.replaceChildren(sign, board); draw(); this.light();
   }
   private tabs(): HTMLElement {
     const f = el('fieldset', 'tabs'), name = `lista-${++ids}`; f.append(el('legend', 'sr', 'Dokąd teraz?'));

@@ -8,8 +8,8 @@ się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 Kolejka, każdy punkt osobnym PR:
 
 1. Wirtualny spacer po Pradze. Decyzje i pakiety: `docs/virtual-walk-design.md`, badania: `docs/research/`.
-   Zrobione: historie przy miejscach (pakiet 1), ślady w bruku i na murze (pakiet 2). Dalej po kolei:
-   - jedna trasa „Od Orloja pod Ścianę Lennona”;
+   Zrobione: historie przy miejscach (pakiet 1), ślady w bruku i na murze (pakiet 2),
+   trasa „Od Orloja pod Ścianę Lennona” (pakiet 3). Dalej po kolei:
    - pełna godzina pod Orlojem;
    - wschodnia strona Rynku;
    - trzy rzeźby mostu.
