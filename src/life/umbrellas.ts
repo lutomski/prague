@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const MAX = 160, COLORS = ['#20242c', '#20242c', '#2b3a55', '#7c1f22', '#38513f', '#8a6a2f', '#5b5f68', '#c9b8a0'];
+const MAX = 260, COLORS = ['#20242c', '#20242c', '#2b3a55', '#7c1f22', '#38513f', '#8a6a2f', '#5b5f68', '#c9b8a0'];
 /** Parasole nad spacerowiczami w deszczu. */
 export class Umbrellas {
   readonly mesh: THREE.InstancedMesh; private n = 0; private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly e = new THREE.Euler(0, 0, 0, 'YXZ'); private readonly p = new THREE.Vector3(); private readonly s = new THREE.Vector3(); private readonly colors = COLORS.map((c) => new THREE.Color(c));

@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from 'vitest';
 import type { Crowd, Pose } from '../src/life/crowd.ts';
-import { FAR } from '../src/life/crowd.ts';
+import { FAR, tintOf } from '../src/life/crowd.ts';
 import { People } from '../src/life/people.ts';
 import { WalkGraph } from '../src/life/walkGraph.ts';
 import { CollisionWorld } from '../src/physics/collision.ts';
@@ -16,8 +16,8 @@ beforeAll(() => { const t = new Terrain(city.terrain), d = createDecks(city, t);
 const eye: View = { x: 738, z: -36, dx: 0.82, dz: -0.57, cos: Math.cos(1) };
 /** Udawany tłum zapisuje, kogo i gdzie narysowano. */
 function setup() {
-  const drawn = new Map<Pose, [number, number]>(), clips = { walk: [0, 36, 1.1], stroll: [36, 42, 0.8], idle: [78, 32], look: [110, 32], sit: [142, 16], brolly: [158, 36] };
-  const crowd = { people: Array.from({ length: 6 }, (_, i) => ({ name: `Male_Adult_0${i}`, clips, grip: [-0.19, 1.2, 0.27] })), begin() { drawn.clear(); }, end() {}, draw(p: Pose) { drawn.set(p, [p.x, p.z]); }, pace: (_: number, c: 'walk' | 'stroll') => clips[c][2] } as unknown as Crowd;
+  const drawn = new Map<Pose, [number, number]>(), clips = { walk: [0, 36, 1.1], stroll: [36, 42, 0.8], idle: [78, 32], look: [110, 32], sit: [142, 16], brolly: [158, 36], talk: [194, 48, 0, 8], phone: [242, 32, 0, 6], photo: [274, 12, 0, 4], pick: [286, 40, 0, 10], sit2: [326, 24, 0, 4] };
+  const crowd = { people: Array.from({ length: 39 }, (_, i) => ({ name: `Male_Adult_${i}`, light: i % 5 === 0, clips, grip: [-0.19, 1.2, 0.27] })), begin() { drawn.clear(); }, end() {}, draw(p: Pose) { drawn.set(p, [p.x, p.z]); }, pace: (_: number, c: 'walk' | 'stroll') => clips[c][2] } as unknown as Crowd;
   return { drawn, people: new People(crowd, graph, world, [{ x: 745, y: 6, z: -45, yaw: 0 }], [{ at: [760, -50], n: 8, spread: 20 }], 190, [738, -36]) };
 }
 const visible = (x: number, z: number) => Math.hypot(x - eye.x, z - eye.z) < FAR - 1 && seen(eye, x, z, 8);
@@ -50,4 +50,18 @@ test('nikt nie wchodzi w stojący tramwaj', () => {
     return hits;
   };
   expect(inside(false)).toBeGreaterThan(50); expect(inside(true)).toBe(0);
+});
+test('obok siebie nie ma dwóch takich samych osób, a ruchy przechodzą płynnie', () => {
+  const { people, drawn } = setup(); let cuts = 0, samples = 0; const twins = new Set<string>(); const acts = new Set<string>(), old = new Map<Pose, string>();
+  for (let i = 0; i < 2400; i++) {
+    people.update(0.05, eye, eye, []); const all = [...drawn.keys()];
+    for (const p of all) { acts.add(p.clip); const was = old.get(p); if (was && was !== p.clip && visible(p.x, p.z) && !(p.fade! > 0.5 && p.from?.clip === was)) cuts++; old.set(p, p.clip); }
+    if (i % 60 === 0) samples += all.length; if (i % 60 === 0) for (const a of all) for (const b of all) if (a !== b && a.who === b.who && tintOf(a.shade) === tintOf(b.shade) && visible(a.x, a.z) && Math.hypot(a.x - b.x, a.z - b.z) < 6) twins.add([all.indexOf(a), all.indexOf(b)].sort().join());
+  }
+  expect(cuts).toBe(0); // Mijający się obcy mogą raz na jakiś czas trafić na sobowtóra.
+  expect(samples).toBeGreaterThan(4000); expect(twins.size).toBeLessThan(3); for (const c of ['walk', 'stroll', 'look', 'phone', 'talk', 'photo', 'pick']) expect(acts.has(c), c).toBe(true);
+}, 20000);
+test('w śniegu nikt nie chodzi w letnim ubraniu', () => {
+  const { people, drawn } = setup(); people.weather(1, 0, 0, true); people.update(0.05, { ...eye, x: -480, z: -150 }, eye, []);
+  expect([...drawn.keys()].length).toBeGreaterThan(40); expect([...drawn.keys()].filter((p) => p.who % 5 === 0).length).toBe(0);
 });
