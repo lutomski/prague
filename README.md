@@ -1,6 +1,6 @@
 # Prague: a calm 3D walk
 
-**Play: https://lutomski.github.io/prague/** (desktop with keyboard and mouse, about 35 MB)
+**Play: https://lutomski.github.io/prague/** (desktop with keyboard and mouse, about 48 MB)
 
 Walk or cycle through central Prague in the browser, from the Old Town Square over Charles Bridge
 to Malá Strana. The cathedral courtyard is reachable from the `Esc` menu. Street layout, building

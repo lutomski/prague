@@ -9,7 +9,6 @@ SRC, OUT = ROOT + '/.cache/assets/people/', ROOT + '/public/people/'
 TMP = ROOT + '/.cache/people_png/'
 os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
 FACE = ('Eye', 'Jaw', 'Lip', 'Tongue', 'Mouth', 'Masseter', 'Caninus', 'lip', 'Cheek', 'brow', 'Nose')
-CLIPS = {'walk': 'walk_neutral_01', 'stroll': 'walk_stroll_01', 'idle': 'idle_neutral_01', 'look': 'idle_look_around_01', 'sit': 'sit_chair_breathe_01'}
 # Z w górę -> Y w górę, przód postaci na +Z.
 C = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)
 
@@ -17,12 +16,12 @@ def reset(): bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def norm(n): return re.sub(r'^Bip\d+', 'Bip01', n)
 
-def load_clip(path, count):
+def load_clip(path, count, longest=99, timed=False):
     """Pozy kości w układzie świata: nazwa -> [klatka] macierz 4x4."""
     reset(); bpy.ops.import_scene.fbx(filepath=path)
     arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     act = arm.animation_data.action; a, b = (int(v) for v in act.frame_range)
-    fr = {}
+    fps = bpy.context.scene.render.fps; b = min(b, a + round(longest * fps)); fr = {}
     # Długie klipy postojowe próbkujemy rzadko, chód klatka po klatce.
     for f in (range(a, b + 1) if not count else np.linspace(a, b, count).round().astype(int).tolist()):
         bpy.context.scene.frame_set(f)
@@ -30,26 +29,51 @@ def load_clip(path, count):
         for p in arm.pose.bones: fr.setdefault(norm(p.name), []).append(np.array(w @ p.matrix))
         fr.setdefault('__root', []).append(np.array(w))
     rest = {norm(x.name): np.array(arm.matrix_world @ x.matrix_local) for x in arm.data.bones}
-    return {k: np.array(v) for k, v in fr.items()}, rest, len(fr['__root'])
+    return ({k: np.array(v) for k, v in fr.items()}, rest, len(fr['__root']), *([(b - a) / fps] if timed else []))
 
 def unscale(m):
     r = m[:3, :3].copy(); r /= np.linalg.norm(r, axis=0); return r
 
-clips = {}
-for g in 'mf':
-    for k, n in CLIPS.items():
-        fr, rest, cnt = load_clip(f'{SRC}anim/{g}_{n}.fbx', 0 if k in ('walk', 'stroll') else 16 if k == 'sit' else 32)
-        names = [b for b in fr if b != '__root']
-        if k in ('walk', 'stroll'):
+# Każda osoba dostaje własny zestaw nagrań, więc w tłumie widać różne chody i gesty.
+SETS = {'walk': ['walk_neutral_01', 'walk_cool_01', 'walk_neutral_02', 'walk_fast_01', 'walk_neutral_03'], 'stroll': ['walk_stroll_01', 'walk_slow_01', 'walk_stroll_02', 'walk_slow_02', 'walk_cool_02', 'walk_slow_01', 'walk_stroll_01'],
+        'idle': ['idle_neutral_01', 'idle_waiting_01', 'idle_touch_hair_01'], 'look': ['idle_look_around_01', 'idle_look_around_02'], 'sit': ['sit_chair_breathe_01'], 'sit2': ['sit_chair_idle_look_around', 'sit_chair_gestic_thoughtful'],
+        'talk': ['gestic_talk_neutral_01', 'gestic_talk_relaxed_01', 'gestic_talk_excited_01', 'gestic_laugh_low'], 'phone': ['cell_phone_textmessage', 'cell_phone_talk_01', 'cell_phone_textmessage'], 'pick': ['crouch']}
+# Liczba próbek i najdłuższy wycinek w sekundach; 0 to chód klatka po klatce.
+TAKE = {'idle': (32, 12), 'look': (32, 99), 'sit': (16, 99), 'sit2': (24, 8), 'talk': (48, 6), 'phone': (32, 6), 'pick': (40, 4)}
+def orth(m):
+    u, _, v = np.linalg.svd(m); return u @ v
+# Nie każde nagranie istnieje w obu wersjach.
+def sets(g, k): return [n for n in SETS[k] if n == 'crouch' or os.path.exists(f'{SRC}anim/{g}_{n}.fbx')]
+cache = {}
+def clip(g, k, n):
+    if (g, k, n) in cache: return cache[g, k, n]
+    if k == 'pick':
+        # Kucnięcie, sięgnięcie po rzecz i powstanie jako jeden ruch.
+        parts = [load_clip(f'{SRC}anim/{g}_{q}.fbx', c) for q, c in (('crouch_in', 13), ('crouch_gestic', 14), ('crouch_out', 13))]; rest = parts[0][1]
+        fr = {b: np.concatenate([p[0][b] for p in parts]) for b in parts[0][0]}; idx, fps = np.arange(40), 10
+        # Szwy między nagraniami i powrót do postawy wygładza krótkie przejście.
+        for b in fr:
+            for c in (13, 27):
+                for q, w in ((c - 1, 0.33), (c, 0.67)): A, B = fr[b][c - 2].copy(), fr[b][c + 1].copy(); m = A * (1 - w) + B * w; m[:3, :3] = orth(m[:3, :3]) * np.linalg.norm(A[:3, 0]); fr[b][q] = m
+    else:
+        walk = k in ('walk', 'stroll'); cnt, longest = (0, 99) if walk else TAKE[k]
+        fr, rest, cnt, secs = load_clip(f'{SRC}anim/{g}_{n}.fbx', cnt, longest, True); fps = 30 if walk else round(cnt / secs, 2); idx = np.arange(cnt)
+        if walk:
             # Pętla: klatka najbardziej podobna do pierwszej, najwcześniej po 0.7 s.
+            names = [b for b in fr if b != '__root']
             q = np.stack([fr[b][:, :3, :3].reshape(cnt, 9) / 1 for b in names if 'Thigh' in b or 'Calf' in b or 'Arm' in b or 'Foot' in b], 1).reshape(cnt, -1)
-            q = q / np.abs(q).max()
-            d = [np.linalg.norm(q[i] - q[0]) + (np.linalg.norm(q[min(i + 1, cnt - 1)] - q[1])) for i in range(cnt)]
-            lo = min(20, cnt - 2); end = lo + int(np.argmin(d[lo:]))
-            idx = np.arange(0, end)
-        else: idx = np.arange(cnt)
-        clips[g, k] = (fr, rest, idx)
-        print('KLIP', g, k, cnt, len(idx), 'fps', bpy.context.scene.render.fps)
+            q = q / np.abs(q).max(); d = [np.linalg.norm(q[i] - q[0]) + (np.linalg.norm(q[min(i + 1, cnt - 1)] - q[1])) for i in range(cnt)]
+            lo = min(20, cnt - 2); idx = np.arange(0, lo + int(np.argmin(d[lo:])))
+        else:
+            # Domknięcie pętli: ostatnie próbki zbliżają się do pierwszej.
+            for b in fr:
+                for q in range(1, 5): w = 1 - q / 5; a = fr[b][cnt - q]; m = a * (1 - w) + fr[b][0] * w; m[:3, :3] = orth(m[:3, :3]) * np.linalg.norm(a[:3, 0]); fr[b][cnt - q] = m
+    print('KLIP', g, k, n, cnt if k != 'pick' else 40, len(idx), 'próbek/s', fps); cache[g, k, n] = (fr, rest, idx, fps); return cache[g, k, n]
+
+# Wczytanie nagrania czyści scenę, więc wszystkie są gotowe, zanim powstanie pierwsza postać.
+for g in 'mf':
+    for k in SETS:
+        for n in dict.fromkeys(sets(g, k)): clip(g, k, n)
 
 # --- Pozy, których nie ma w nagraniach: dłoń na parasolu i jazda na rowerze. Układ Blendera: Z w górę, przód -Y, prawa strona -X.
 RIDER, CRANKS = 'Male_Adult_04', 24
@@ -96,6 +120,18 @@ def hold_umbrella(rig, rest):
     miss = rig.reach('Bip01 R UpperArm', 'Bip01 R Forearm', 'Bip01 R Hand', grip - d * 0.085 * k - palm * 0.028 * k, [-0.45, 0.3, -1]); rig.grip('R', ac, d, 1)
     return grip, miss
 
+def take_photo(rig, rest, i):
+    # Obie dłonie trzymają telefon przed twarzą; drobne drżenie zamiast bezruchu.
+    k = rest['Bip01 R UpperArm'][2, 3] / 1.42; c = np.array([0, -0.4 * k, rest['Bip01 Head'][2, 3] + 0.05 * k + 0.006 * np.sin(2 * np.pi * i / 12)]); miss = 0
+    for side, sx in (('R', -1), ('L', 1)):
+        ac, d = unit([0, -0.25, 1.0]), unit([-sx * 0.75, -0.65, 0.1]); palm = (1 if side == 'R' else -1) * np.cross(ac, d)
+        miss = max(miss, rig.reach(f'Bip01 {side} UpperArm', f'Bip01 {side} Forearm', f'Bip01 {side} Hand', c + [sx * 0.07, 0.02, -0.02] - d * 0.07 * k, [sx * 0.55, 0.1, -1])); rig.grip(side, ac, d, 0.75)
+    return c, miss
+def phone_at(rig):
+    """Telefon leży w prawej dłoni: dłuższy bok wzdłuż palców, ekran od strony wnętrza dłoni."""
+    h, a, z = rig.at('Bip01 R Hand'), rig.at('Bip01 R Finger1'), rig.at('Bip01 R Finger4'); d = unit(rig.at('Bip01 R Finger2') - h); ac = unit(a - z); ac = unit(ac - d * (ac @ d)); palm = np.cross(ac, d)
+    return h + d * 0.1 + palm * 0.03, ac, d, palm
+
 def ride_bike(rig, rest, i):
     # Wymiary z src/life/bike.ts, w układzie jeźdźca: siodło, korba 0.16 m, chwyty kierownicy.
     rig.shift(np.array([0, 0.225, 1.03]) - rig.at('Bip01 Pelvis')); rig.turn('Bip01 Spine', about([1, 0, 0], 0.3)); rig.turn('Bip01 Neck', about([1, 0, 0], -0.22)); miss = 0; a = 2 * np.pi * i / CRANKS
@@ -108,14 +144,15 @@ def ride_bike(rig, rest, i):
         miss = max(miss, rig.reach(f'Bip01 {side} UpperArm', f'Bip01 {side} Forearm', f'Bip01 {side} Hand', np.array([sx * 0.29, -0.1, 1.06]) - d * 0.08 + [0, 0, 0.035], [sx * 0.7, 0.2, -1])); rig.grip(side, ac, d, 0.85)
     return miss
 
-manifest = {'clips': list(CLIPS), 'people': []}
-blob = bytearray()
+manifest = {'people': []}
+LIGHT = ('Female_Adult_01', 'Female_Adult_02', 'Female_Adult_03', 'Female_Adult_08', 'Female_Adult_13', 'Female_Adult_17', 'Female_Child_01', 'Female_Party_02', 'Male_Adult_01', 'Male_Adult_09', 'Male_Adult_11', 'Male_Adult_14', 'Male_Adult_16', 'Male_Adult_20', 'Male_Child_02')
+blob = bytearray(); grips = []
 def put(a):
     global blob
     while len(blob) % 4: blob += b'\0'
     o = len(blob); blob += a.tobytes(); return o
 
-for name in sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(SRC + d)):
+for order, name in enumerate(sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(SRC + d))):
     g = 'f' if 'Female' in name else 'm'
     reset(); bpy.ops.import_scene.fbx(filepath=f'{SRC}{name}/{name}.fbx')
     arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); mesh = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.data.polygons))
@@ -125,13 +162,14 @@ for name in sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(S
     bones = [b for b in arm.data.bones if not (any(s in b.name for s in FACE))]
     bi = {b.name: i for i, b in enumerate(bones)}
     rest = {b.name: W @ np.array(b.matrix_local) for b in bones}
-    entry = {'name': name, 'bones': len(bones), 'clips': {}, 'lods': []}
+    entry = {'name': name, 'bones': len(bones), 'clips': {}, 'held': {}, 'light': name in LIGHT, 'lods': []}
     # Macierze skinowania na klatkę: obroty z animacji, długości kości z tej postaci.
     leg = lambda r: r['Bip01 Pelvis'][2, 3] - r['Bip01 L Foot'][2, 3]
     mats = []
-    for k in [*CLIPS, 'brolly', *(['ride'] if name == RIDER else [])]:
-        fr, arest, idx = clips[g, {'brolly': 'walk', 'ride': 'idle'}.get(k, k)]; miss = 0
+    for k in ['walk', 'stroll', 'idle', 'look', 'sit', 'brolly', 'talk', 'phone', 'photo', 'pick', 'sit2', *(['ride'] if name == RIDER else [])]:
+        src = {'brolly': 'walk', 'ride': 'idle', 'photo': 'idle'}.get(k, k); fr, arest, idx, fps = clip(g, src, sets(g, src)[order % len(sets(g, src))]); miss = 0; held = []
         if k == 'ride': idx = np.zeros(CRANKS, int)
+        if k == 'photo': idx, fps = np.arange(12), 6
         start = len(mats); feet = []; s = leg(rest) / leg(arest)
         for step, f in enumerate(idx):
             pose = {}
@@ -148,12 +186,14 @@ for name in sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(S
                 pose[b.name] = M
             if k == 'brolly': hand, m = hold_umbrella(Rig(pose, bones), rest); miss = max(miss, m); entry['grip'] = [round(float(v), 3) for v in (C[:3, :3] @ hand)]
             if k == 'ride': miss = max(miss, ride_bike(Rig(pose, bones), rest, step))
+            if k == 'photo': c, m = take_photo(Rig(pose, bones), rest, step); miss = max(miss, m); held.append((c, np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), np.array([0, -1.0, 0])))
+            if k == 'phone': held.append(phone_at(Rig(pose, bones)))
             row = []
             for b in bones:
                 Rr = np.eye(4); Rr[:3, :3] = unscale(rest[b.name]); Rr[:3, 3] = rest[b.name][:3, 3]
                 row.append(C @ pose[b.name] @ np.linalg.inv(Rr) @ np.linalg.inv(C))
             mats.append(np.array(row)[:, :3, :]); feet.append([(C @ pose[x])[[1, 2], 3] for x in ('Bip01 L Foot', 'Bip01 R Foot')])
-        feet = np.array(feet); entry['clips'][k] = [start, len(idx)]
+        feet = np.array(feet); entry['clips'][k] = [start, len(idx)] + ([] if k in ('walk', 'stroll') else [0, fps])
         if k in ('walk', 'stroll'):
             v = [-(feet[(i + 1) % len(feet), j, 1] - feet[i, j, 1]) * 30 for i in range(len(feet)) for j in [int(np.argmin(feet[i, :, 0]))]]
             entry['clips'][k].append(round(float(np.median(v)), 3))
@@ -162,8 +202,15 @@ for name in sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(S
         if k == 'brolly': entry['grip'][1] = round(entry['grip'][1] - dy, 3)
         if miss > 0.03: print('NIE SIĘGA', name, k, round(miss, 3))
         for i in range(start, len(mats)): mats[i][:, 1, 3] -= dy
+        if held:
+            g34 = []
+            for o, ac, d, palm in held: Q = C[:3, :3] @ np.column_stack([ac, d, palm]); q = C[:3, :3] @ o; q[1] -= dy; g34.append(np.c_[Q, q])
+            entry['held'][k] = len(grips) ; grips.extend(np.array(g34, np.float32).reshape(-1, 12).tolist())
     mats = np.array(mats)
-    entry['mats'] = put(mats.astype(np.float16)); entry['frames'] = len(mats)
+    entry['frames'] = len(mats)
+    # Różnice między kolejnymi klatkami jako liczby całkowite: po spakowaniu zajmują ułamek macierzy.
+    q = (mats * 4096).round().clip(-32767, 32767).astype(np.int32); q[1:] -= q[:-1].copy(); q = q.astype(np.int16).reshape(len(mats), -1).T.copy()
+    entry['mats'] = put(np.concatenate([(q & 255).astype(np.uint8).ravel(), ((q >> 8) & 255).astype(np.uint8).ravel()]))
 
     # Atlas 1536x1024: ciało, głowa, elementy przezroczyste (włosy, rzęsy).
     tx = {t.split('_')[-2]: SRC + name + '/' + t for t in os.listdir(SRC + name) if t.endswith('.tga')}
@@ -211,5 +258,7 @@ for name in sorted(d for d in os.listdir(SRC) if d != 'anim' and os.path.isdir(S
             'idx': put(np.array(I, np.uint16))})
     entry['height'] = round(float(co[:, 1].max()), 2)
     manifest['people'].append(entry); print('OSOBA', name, entry['height'], [l['i'] // 3 for l in entry['lods']], entry['clips'])
-open(OUT + 'people.bin', 'wb').write(blob); json.dump(manifest, open(OUT + 'people.json', 'w'), separators=(',', ':'))
+import gzip
+manifest['grips'] = put(np.array(grips, np.float32))
+manifest['gripCount'] = len(grips); open(OUT + 'people.pack', 'wb').write(gzip.compress(bytes(blob), 9, mtime=0)); json.dump(manifest, open(OUT + 'people.json', 'w'), separators=(',', ':'))
 print('GOTOWE', len(blob) / 1e6, 'MB')
