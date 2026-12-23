@@ -7,23 +7,30 @@ się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 
 Kolejka, każdy punkt osobnym PR:
 
-1. Rejs po Wełtawie: linia, przystanie, statek (`src/life/cruise.ts`, `src/life/boat.ts`).
-2. Pora dnia: wybór i sama płynąca doba, noc z latarniami, ruch ludzi i pojazdów zależny od godziny.
-3. Restauracje i kawiarnie z mapy, siadanie na krześle w ogródku.
-4. Komunikacja miejska jak w Pradze: tramwaje, linie, przystanki.
-5. Najważniejsze zabytki dopracowane w szczegółach (Orloj, Týn, św. Mikołaj, wieże mostowe, katedra),
+1. Restauracje i kawiarnie z mapy, siadanie na krześle w ogródku.
+2. Komunikacja miejska jak w Pradze: tramwaje, linie, przystanki.
+3. Najważniejsze zabytki dopracowane w szczegółach (Orloj, Týn, św. Mikołaj, wieże mostowe, katedra),
    ładniejsze zwykłe budynki i ogólna jakość obrazu, przy zachowaniu dużej płynności. Najpierw profil
    klatki, potem decyzja, czy wystarczy Three.js z własnymi shaderami, czy potrzebne WebGPU
    lub inny sposób rysowania.
-6. Ludzie, każdy inny i naturalny (`scripts/build-people.py`, `src/life/crowd.ts`, `src/life/people.ts`):
+4. Ludzie, każdy inny i naturalny (`scripts/build-people.py`, `src/life/crowd.ts`, `src/life/people.ts`):
    różne sylwetki, twarze, ubiór (też do pogody) i sposób chodzenia; różne zachowania: jedni się
    rozglądają, inni coś podnoszą, przystają, rozmawiają, robią zdjęcia. Bez przeskoków między ruchami.
    Weryfikacja: w kadrze na Rynku obok siebie nie ma dwóch takich samych osób idących tym samym krokiem.
-7. Menu i ekran startowy od nowa, na samym końcu: trzech niezależnych ekspertów UX proponuje, potem
+5. Menu i ekran startowy od nowa, na samym końcu: trzech niezależnych ekspertów UX proponuje, potem
    jeden spójny projekt. Ma być estetyczne i nie wyglądać jak szablon wygenerowany przez AI
    (`index.html`, `src/ui/style.css`, `fillMenu` w `src/main.ts`).
+6. Wirtualny spacer po Pradze jako całość, po wszystkich punktach wyżej. Dwa zespoły ekspertów:
+   - znawcy Pragi: co warto zobaczyć i pokazać, jakie historie i ciekawostki, co jest błędnie odwzorowane;
+   - zespół produktowy (UX, grafika, produkt): wybiera, projektuje i ustala kolejność, konsultuje się
+     ze znawcami Pragi.
+   Użytkownik dał wolną rękę: decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
+   Fakty o miejscach sprawdzać w źródłach. Wynik: spisany projekt w `docs/`, potem osobne PR.
 
 ## Nie blokuje
+
+- **Światło latarni jest wypalone w mapie** (`src/world/lamplight.ts`, metr na piksel), więc ludzie i drzewa
+  nie rzucają od latarni cieni. Kinkiety w uliczkach bez latarni na mapie są dostawione, nie z danych.
 
 - **Płynność na słabszych kartach.** Pomiar robiony na M1 Pro, gdy inne programy mocno obciążały
   komputer, więc wartości są zaniżone. Powtórzyć na spokojnej maszynie. Pliki: `src/main.ts`

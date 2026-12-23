@@ -4,7 +4,7 @@ import type { CityData } from '../data/types.ts';
 import { unpack } from '../data/geo.ts';
 import type { Terrain } from './terrain.ts';
 import { SUN } from './sky.ts';
-import type { Look } from './weather.ts';
+import type { Scene } from './daytime.ts';
 import { tileNoise } from './textures.ts';
 
 /** Własna powierzchnia rzeki; z dodatku Three.js zostaje tylko kamera odbicia. Wymiary fal w metrach. */
@@ -40,7 +40,7 @@ const RIVER = /* glsl */ `
   }`;
 
 /** Wełtawa z odbiciem lustrzanym oraz małe stawy i baseny ogrodowe. */
-export function createWater(city: CityData, terrain: Terrain, reflection: number): { object: THREE.Group; update(t: number): void; reflect(on: boolean, hide: THREE.Object3D[]): void; weather(l: Look): void } {
+export function createWater(city: CityData, terrain: Terrain, reflection: number): { object: THREE.Group; update(t: number): void; reflect(on: boolean, hide: THREE.Object3D[]): void; weather(l: Scene): void } {
   const S = 512, a = tileNoise(S, 8, 3, 5), d = new Uint8Array(S * S * 4);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const h = (i: number, j: number) => a[((j + S) % S) * S + ((i + S) % S)], nx = (h(x - 1, y) - h(x + 1, y)) * 14, ny = (h(x, y - 1) - h(x, y + 1)) * 14, L = Math.hypot(nx, ny, 1), i = (y * S + x) * 4;
@@ -73,10 +73,9 @@ export function createWater(city: CityData, terrain: Terrain, reflection: number
   // Odbicie to drugi obraz miasta: liczymy je tylko nad rzeką i bez drobiazgów, których w falach nie widać.
   const mirror = w.onBeforeRender; let on = true, hidden: THREE.Object3D[] = [], tick = 0;
   w.onBeforeRender = (...a) => { if (!on || tick++ % 2) return; const v = hidden.map((o) => o.visible); for (const o of hidden) o.visible = false; mirror.apply(w, a); hidden.forEach((o, i) => { o.visible = v[i]; }); };
-  const glitter = new THREE.Color(0xffe0b0);
   return {
     object,
-    weather(l) { const u = mat.uniforms, c = l.cover; u.sunColor.value.copy(glitter).multiplyScalar(l.sun / 7.5); u.uSky.value.setRGB(0.42 + (l.cloud[0] - 0.42) * c, 0.56 + (l.cloud[1] - 0.56) * c, 0.8 + (l.cloud[2] - 0.8) * c); u.uRain.value = l.rain; },
+    weather(l) { const u = mat.uniforms, c = l.cover; u.sunColor.value.setRGB(...l.color).multiplyScalar(l.sun / 7.5); const a = l.ambient, g = l.dusk * 0.35; u.uSky.value.setRGB((0.42 + g) * a * (1 - c) + l.cloud[0] * c, 0.56 * a * (1 - c) + l.cloud[1] * c, 0.8 * a * (1 - c) + l.cloud[2] * c); u.uRain.value = l.rain; },
     reflect(o, h) { on = o; hidden = h; mat.uniforms.uMirror.value = o ? 1 : 0; },
     update(t) { mat.uniforms.time.value = t * 0.45; normals.offset.set(t * 0.01, t * 0.006); } };
 }

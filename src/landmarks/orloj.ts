@@ -51,7 +51,7 @@ function calendar(g: CanvasRenderingContext2D) {
 }
 
 /** Orloj na południowej ścianie wieży ratusza; lokalne +Z patrzy na widza. */
-export function createOrloj(mat: Materials): { object: THREE.Group; update(): void } {
+export function createOrloj(mat: Materials): { object: THREE.Group; update(t: Clock): void } {
   const o = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: '#e2b04a', metalness: 0.9, roughness: 0.28 }), B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), S = '#b9ae99', D = '#8f8675';
   const parts = [part(B(4.3, 10.6, 0.7), S, { p: [0, 5.3, 0] }), part(B(4.8, 0.35, 1.1), S, { p: [0, 2.05, 0.1] }), part(B(4.8, 0.35, 1.1), S, { p: [0, 5.2, 0.1] }), part(B(4.8, 0.3, 1.1), S, { p: [0, 8.65, 0.1] }), part(B(4.7, 0.5, 1.0), D, { p: [0, 0.25, 0.1] })];
   for (const x of [-2.2, 2.2]) { for (const [y, h] of [[3.6, 2.9], [6.95, 3.2]]) parts.push(part(new THREE.CylinderGeometry(0.14, 0.17, h, 10), S, { p: [x, y, 0.5] })); parts.push(part(new THREE.ConeGeometry(0.3, 2.4, 6), S, { p: [x, 11.7, 0.2] }), part(new THREE.SphereGeometry(0.14, 8, 6), S, { p: [x, 12.95, 0.2] })); }
@@ -66,5 +66,5 @@ export function createOrloj(mat: Materials): { object: THREE.Group; update(): vo
   const arm = new THREE.Group(); arm.position.set(0, 6.95, 0.46); zod.position.y = 0.32; arm.add(zod);
   o.add(body, hand, arm); o.scale.setScalar(1.3);
   const cock = new THREE.Mesh(merge([part(new THREE.SphereGeometry(0.16, 10, 8), '#ffffff', { p: [0, 10.9, 0.5], s: [1.3, 1, 0.6] }), part(new THREE.ConeGeometry(0.13, 0.35, 8), '#ffffff', { p: [-0.24, 11.02, 0.5], r: [0, 0, 0.9] }), part(new THREE.SphereGeometry(0.08, 8, 6), '#ffffff', { p: [0.2, 11.1, 0.5] })]), gold); o.add(cock);
-  return { object: o, update() { const a = clockAngles(pragueTime()); hand.rotation.z = a.hand; arm.rotation.z = a.zodiac; } };
+  return { object: o, update(t: Clock) { const a = clockAngles(t); hand.rotation.z = a.hand; arm.rotation.z = a.zodiac; } };
 }

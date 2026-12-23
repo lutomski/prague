@@ -1,12 +1,12 @@
 import { fade, loudness } from './mix.ts';
 
 /** Cały dźwięk powstaje na żywo w Web Audio: szumy, dzwony, kroki i spokojna muzyka. */
-export interface Hear { crowd: number; river: number; trees: number; tram: number; busker: number; moving: number; bike: boolean; travelled: number; rain: number; snow: number }
+export interface Hear { crowd: number; river: number; trees: number; tram: number; busker: number; moving: number; bike: boolean; travelled: number; rain: number; snow: number; night: number }
 export class Sound {
   muted = false;
   private ctx: AudioContext | null = null; private master!: GainNode; private wet!: ConvolverNode;
   private readonly bed: Record<string, GainNode> = {}; private noise!: AudioBuffer;
-  private nextNote = 0; private nextBird = 0; private step = 0; private bar = 0; private nextBusk = 0; private buskI = 0; private lastHour = -1;
+  private nextNote = 0; private nextBird = 0; private nextCricket = 0; private step = 0; private bar = 0; private nextBusk = 0; private buskI = 0; private lastHour = -1;
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
@@ -44,7 +44,9 @@ export class Sound {
     // Kroki na bruku co 0.72 m, na rowerze cykanie piasty.
     const every = h.bike ? 0.55 : 0.72, s = Math.floor(h.travelled / every);
     if (s !== this.step) { this.step = s; if (h.moving > 0.3) { if (h.bike) this.tick(3400, 0.035, 0.012); else if (h.snow > 0.5) { this.tick(900 + Math.random() * 250, 0.3, 0.13); this.tick(2600 + Math.random() * 500, 0.07, 0.1); } else { this.tick(210 + Math.random() * 60, 0.75, 0.07); this.tick(1900 + Math.random() * 500, 0.1, 0.035); } } }
-    if (t > this.nextBird) { this.nextBird = t + 1.2 + Math.random() * 5; const v = (0.008 + h.trees * 0.03) * (1 - h.rain * 0.9) * (1 - h.snow * 0.6) + 0.0001, f = 2600 + Math.random() * 1500; for (let i = 0, n = 2 + Math.floor(Math.random() * 5); i < n; i++) this.tone(f * (1 + Math.sin(i * 2.1) * 0.13), t + i * 0.11, 0.09, v, 'sine', 0.7, 0.015); }
+    if (t > this.nextBird) { this.nextBird = t + 1.2 + Math.random() * 5; const v = (0.008 + h.trees * 0.03) * (1 - h.rain * 0.9) * (1 - h.night) * (1 - h.snow * 0.6) + 0.0001, f = 2600 + Math.random() * 1500; for (let i = 0, n = 2 + Math.floor(Math.random() * 5); i < n; i++) this.tone(f * (1 + Math.sin(i * 2.1) * 0.13), t + i * 0.11, 0.09, v, 'sine', 0.7, 0.015); }
+    // Nocą zamiast ptaków cykają świerszcze, tylko w zieleni i bez deszczu.
+    if (h.night > 0.5 && h.rain + h.snow < 0.2 && t > this.nextCricket) { this.nextCricket = t + 0.7 + Math.random() * 0.8; const v = h.trees * 0.011 * h.night; if (v > 0.002) for (let i = 0; i < 4; i++) this.tone(4350 + (i % 2) * 40, t + i * 0.055, 0.045, v, 'sine', 0.3, 0.008); }
     // Muzyka w tle: rozłożone akordy fortepianowe, dużo ciszy.
     if (t > this.nextNote) {
       const ch = [[0, 4, 7, 11, 14], [-3, 0, 4, 7, 12], [-7, -3, 0, 4, 9], [-5, -1, 2, 5, 9]][Math.floor(this.bar / 2) % 4], base = 261.63;

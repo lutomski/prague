@@ -86,7 +86,7 @@ function wake(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
         float aft = back - ${(HULL.half * 2 - 0.5).toFixed(1)}, churn = (1.0 - smoothstep(0.3, 1.2 + aft * 0.04, x)) * smoothstep(-0.6, 0.8, aft) * exp(-max(aft, 0.0) * 0.16);
         float hull = (1.0 - smoothstep(0.0, 0.3, abs(x - ${(HULL.beam - 0.05).toFixed(2)}))) * step(2.5, back) * step(aft, 0.0) * 0.5;
         float a = (arm * 0.9 + churn + hull) * smoothstep(0.34, 0.78, foam + arm * 0.12) * uV * (1.0 - smoothstep(60.0, 160.0, distance(vW, cameraPosition)));
-        gl_FragColor = vec4(vec3(0.82, 0.87, 0.88) * (0.25 + 0.75 * uGlow), a * 0.75);
+        gl_FragColor = vec4(vec3(0.82, 0.87, 0.88) * (0.02 + uGlow * (1.5 - 0.52 * uGlow)), a * 0.75);
       }`,
   });
   const q = new THREE.Mesh(g, m); q.renderOrder = 5; return q;

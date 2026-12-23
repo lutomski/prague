@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { lampLit } from './lamplight.ts';
 
 /** Wspólne dla wszystkich materiałów: mokry bruk, śnieg i to, ile światła przepuszczają liście. */
-export const SURFACE = { uWet: { value: 0 }, uSnow: { value: 0 }, uGlow: { value: 1 } };
+export const SURFACE = { uWet: { value: 0 }, uSnow: { value: 0 }, uGlow: { value: 1 }, uLit: { value: 0 } };
 
 const HEAD = /* glsl */ `
 uniform float uWet, uSnow;
@@ -28,6 +29,11 @@ if (uWet + uSnow > 0.001) {
   metalnessFactor *= 1.0 - wSnow;
 }`;
 
+/** Samo światło latarni, bez deszczu i śniegu: dla ludzi. */
+export function nightProof(root: THREE.Object3D) {
+  root.traverse((o) => { const m = (o as THREE.Mesh).material; if (!(m instanceof THREE.MeshStandardMaterial) || m.userData.night) return; m.userData.night = true; const before = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); lampLit(sh); }; m.customProgramCacheKey = () => `${key}|noc`; });
+}
+
 /** Dokłada pogodę do każdego zwykłego materiału pod `root`. Wywołać raz, przed pierwszą klatką. */
 export function weatherProof(root: THREE.Object3D, ground: Set<THREE.Material>, done: Set<THREE.Material>) {
   root.traverse((o) => {
@@ -37,7 +43,7 @@ export function weatherProof(root: THREE.Object3D, ground: Set<THREE.Material>, 
       done.add(m);
       const before = m.onBeforeCompile, key = m.customProgramCacheKey(), g = ground.has(m);
       m.onBeforeCompile = (sh, r) => {
-        before.call(m, sh, r); Object.assign(sh.uniforms, SURFACE);
+        before.call(m, sh, r); Object.assign(sh.uniforms, SURFACE); lampLit(sh);
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${HEAD}`).replace('#include <emissivemap_fragment>', `${body(g)}\n#include <emissivemap_fragment>`)
           // Mapa otoczenia zna tylko niebo; w prawdziwej kałuży odbijałyby się też ciemniejsze domy.
           .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 *= 1.0 - 0.42 * wPool;');
