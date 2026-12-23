@@ -48,6 +48,13 @@ Kolejka, każdy punkt osobnym PR:
   historie miejsc. `Esc` nie zawsze może przejąć kursor (ograniczenie przeglądarki), dlatego mysz rozgląda się
   także bez przejęcia; kliknięcie w widok przejmuje kursor na stałe.
 
+- **Płynność** (pomiar 2026-12-23, Chrome bez okna, 1500 × 733, pełna skala, słonecznie): Rynek, most Karola, Orloj i Zamek
+  po około 60 kl./s, czyli limit ekranu. Pełny ekran o dużej gęstości i słabszy sprzęt niezmierzone.
+
+- **Dotyk** (`src/player/touch.ts`, reguły `.touch` w `src/ui/smalt.css`): lewy kciuk chodzi, prawy się rozgląda, podpowiedzi są
+  przyciskami. Sprawdzone emulacją dotyku w Chrome; w Safari na symulatorze iPhone'a tylko wczytanie. Na prawdziwym telefonie
+  nikt jeszcze nie mierzył płynności ani pamięci. Widok zza pleców (`C`), zdjęcie (`P`) i dzwonek (`B`) nie mają przycisków.
+
 - **Ludzie** (`scripts/build-people.py`, `src/life/habits.ts`, `src/life/people.ts`, `src/life/crowd.ts`):
   39 postaci z osobnym chodem i gestami. W śniegu zostaje 24 ciepło ubranych (`light` w `people.json`), z czapkami,
   szalikami i torbami z `src/life/wear.ts`: liczone na procesorze z tych samych macierzy kości. Letnich kurtek nie ma. Wypalanie trwa około 2,5 minuty:
@@ -101,4 +108,4 @@ Kolejka, każdy punkt osobnym PR:
 
 ## Do przemyślenia
 
-- Sterowanie dotykowe, wersja z cięższymi modelami zabytków.
+- Wersja z cięższymi modelami zabytków.

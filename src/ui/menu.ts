@@ -26,7 +26,7 @@ export class Menu {
       this.setting('Pora dnia', () => `${clockText(c.hour())}, ${periodAt(c.hour())}`, () => this.dayLine()),
       button('setting', '', () => { c.toggleSound(); this.refresh(); }), this.setting('Obraz', () => c.qualities[c.quality()], () => this.radios('Jakość obrazu', Object.entries(c.qualities), () => c.quality(), (q) => c.setQuality(q))),
       this.setting('Klawisze', () => 'pokaż', () => this.keyList()));
-    const sound = row.children[2] as HTMLButtonElement, label = el('span', 'name', 'Dźwięk'), value = el('span', 'value'); sound.append(label, value); this.values.push(() => { value.textContent = c.muted() ? 'wyłączony' : 'włączony'; });
+    row.lastElementChild!.classList.add('keys'); const sound = row.children[2] as HTMLButtonElement, label = el('span', 'name', 'Dźwięk'), value = el('span', 'value'); sound.append(label, value); this.values.push(() => { value.textContent = c.muted() ? 'wyłączony' : 'włączony'; });
     strip.prepend(row); this.refresh();
     addEventListener('pointerdown', (e) => { if (this.open && !this.open.plate.contains(e.target as Node) && !this.open.from.contains(e.target as Node)) this.closePlate(false); });
   }

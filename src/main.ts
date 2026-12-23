@@ -32,6 +32,7 @@ import { AutoWalk } from './player/autoWalk.ts';
 import { Player } from './player/controller.ts';
 import { Sitting } from './player/sitting.ts';
 import { Keys } from './player/input.ts';
+import { Touch } from './player/touch.ts';
 import { Menu } from './ui/menu.ts';
 import { clockText } from './ui/menuModel.ts';
 import { Minimap } from './ui/minimap.ts';
@@ -78,7 +79,7 @@ async function main() {
   const [tex, crowd] = await Promise.all([createTextures(8, (f) => void status('Wczytuję bruk, tynki i dachówki…', 0.05 + f * 0.4)), Crowd.load()]);
   await status('Stawiam kamienice…', 0.5);
   const mat = createMaterials(tex, SUN), decks = createDecks(city, terrain), world = new CollisionWorld(city, terrain, decks), graph = new WalkGraph(city, world), scene = new THREE.Scene();
-  let quality: Quality = 'wysoka', weather: Weather = 'słonecznie', hour: number = TIMES.popołudnie, flowing = true;
+  let quality: Quality = matchMedia('(pointer: coarse)').matches ? 'niska' : 'wysoka', weather: Weather = 'słonecznie', hour: number = TIMES.popołudnie, flowing = true;
   try { const q = localStorage.getItem('praga-jakość'); if (q && q in QUALITY) quality = q as Quality; weather = parseWeather(localStorage.getItem('praga-pogoda')); const t = localStorage.getItem('praga-pora'); if (t && Object.hasOwn(TIMES, t)) hour = TIMES[t as keyof typeof TIMES]; else if (t && Number.isFinite(+t)) hour = ((+t % 24) + 24) % 24; flowing = localStorage.getItem('praga-czas') !== 'stoi'; } catch { /* prywatne okno bez pamięci */ }
   const clock = new Clock(hour, flowing);
   const sky = new Sky(tex.sky, QUALITY[quality].shadow, 1100);
@@ -122,7 +123,9 @@ async function main() {
   const setWeather = (w: Weather) => { weather = w; air.to(w); lightT = 0; try { localStorage.setItem('praga-pogoda', w); } catch { /* jw. */ } };
   const remember = (h: number) => { try { localStorage.setItem('praga-pora', h.toFixed(2)); localStorage.setItem('praga-czas', clock.flowing ? 'płynie' : 'stoi'); } catch { /* jw. */ } };
   let post: Post, scale = 1, pinned = false;
-  const resize = () => { const r = Math.min(devicePixelRatio, QUALITY[quality].ratio) * scale; renderer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight, false); post.resize(innerWidth, innerHeight, r); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+  // Mały, gęsty ekran telefonu ma mało punktów, więc stać go na ostrzejszy obraz.
+  const sharpness = () => Math.min(devicePixelRatio, QUALITY[quality].ratio * (Math.min(innerWidth, innerHeight) < 600 && devicePixelRatio > 1.9 ? 1.75 : 1));
+  const resize = () => { const r = sharpness() * scale; renderer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight, false); post.resize(innerWidth, innerHeight, r); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
   const setQuality = (q: Quality) => { quality = q; scale = 1; try { localStorage.setItem('praga-jakość', q); } catch { /* jw. */ } post?.dispose(); post = createPost(renderer, scene, cam, QUALITY[q].ao, true); sky.light.shadow.mapSize.setScalar(QUALITY[q].shadow); sky.light.shadow.map?.dispose(); sky.light.shadow.map = null; resize(); showWeather(false); };
   setQuality(quality); showWeather(true); addEventListener('resize', resize);
 
@@ -137,8 +140,10 @@ async function main() {
     // Rower zostaje dokładnie tam, gdzie ktoś z niego zsiadł.
     props.bikes.push({ ...b, ...at, ...loose.leave(at) });
   };
-  const lock = () => { try { const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* rozglądanie działa też przeciąganiem */ } };
-  const showMenu = (v: boolean) => { menu.hidden = !v; panel.closePlate(false); showStrip(v); $('hud').classList.toggle('off', v); canvas.tabIndex = v ? -1 : 0; if (v) { keys.clear(); panel.fill(); panel.refresh(); menu.querySelector<HTMLElement>('.blue')?.focus(); } else canvas.focus(); };
+  // Na telefonie nie ma kursora do przejęcia; chodzi się i rozgląda kciukami.
+  const touch = new Touch(), knob = $('stick'); let byTouch = matchMedia('(pointer: coarse)').matches, taught = 0; document.body.classList.toggle('touch', byTouch);
+  const lock = () => { if (byTouch) return; try { const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* rozglądanie działa też przeciąganiem */ } };
+  const showMenu = (v: boolean) => { menu.hidden = !v; panel.closePlate(false); showStrip(v); $('hud').classList.toggle('off', v); canvas.tabIndex = v ? -1 : 0; touch.clear(); if (v) { keys.clear(); panel.fill(); panel.refresh(); menu.querySelector<HTMLElement>('.blue')?.focus(); } else canvas.focus(); };
   const teleport = (p: (typeof PLACES)[number], ground?: number) => { gaze.cancel(); onward = false; route.end(); guide.card = null; if (bike) dismount(); voyage.abandon(); tram.abandon(); sitting.abandon(); people.reserved = null; const y = ground ?? (p.name === 'Karlův most' ? charles.heightAt(...p.at) : world.groundAt(p.at[0], p.at[1], -1e9)), s = world.freeSpot(p.at[0], p.at[1], y, 0.4); player.x = s[0]; player.z = s[1]; player.y = world.groundAt(s[0], s[1], y + 0.5); if (p.look) player.yaw = player.heading = Math.atan2(s[0] - p.look[0], s[1] - p.look[1]); player.pitch = 0.06; auto.stop(); auto.lost = false; shownPlace = ''; placeT = 0; showMenu(false); lock(); };
   // Historie miejsc: karta tylko na życzenie, a wzrok obraca się raz, gdy gość o nią poprosi.
   let onward = false; const calm = matchMedia('(prefers-reduced-motion: reduce)'), gaze = new Gaze(), known = new Set<string>();
@@ -169,12 +174,16 @@ async function main() {
   new ResizeObserver(() => document.body.style.setProperty('--strip', `${strip.offsetHeight}px`)).observe(strip);
 
   keys.listen(window);
-  addEventListener('blur', () => { drag = false; });
+  addEventListener('blur', () => { drag = false; touch.clear(); });
   let drag = false, locked = false;
   const look = (dx: number, dy: number) => { if (dx || dy) gaze.cancel(); const k = 0.0021 * (cam.fov / 64); player.yaw -= dx * k; player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - dy * k)); };
-  canvas.addEventListener('pointerdown', () => { if (!playing) return; if (!menu.hidden) showMenu(false); drag = true; lock(); });
+  canvas.addEventListener('pointerdown', (e) => { byTouch = e.pointerType === 'touch'; document.body.classList.toggle('touch', byTouch); if (!playing) return; if (!menu.hidden) showMenu(false); if (byTouch) { canvas.setPointerCapture(e.pointerId); touch.down(e.pointerId, e.clientX, e.clientY, innerWidth, innerHeight); return; } drag = true; lock(); });
+  for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, (e) => touch.up(e.pointerId));
+  // Podpowiedź i przyciski robią to samo co klawisze.
+  const tap = (code: string) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
+  prompt.addEventListener('click', () => { const k = prompt.querySelector('kbd')?.textContent; if (k) tap(`Key${k}`); }); $('open').addEventListener('click', () => showMenu(true));
   addEventListener('pointerup', () => { drag = false; });
-  addEventListener('pointermove', (e) => { if (playing && (locked || drag || (menu.hidden && e.pointerType === 'mouse'))) look(e.movementX, e.movementY); });
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') { const d = playing ? touch.move(e.pointerId, e.clientX, e.clientY) : null; if (d) look(d[0] * 2, d[1] * 2); return; } if (playing && (locked || drag || (menu.hidden && e.pointerType === 'mouse'))) look(e.movementX, e.movementY); });
   document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === canvas; if (was && !locked && playing && document.hasFocus()) showMenu(true); });
   addEventListener('wheel', (e) => { if (playing && menu.hidden) { cam.fov = Math.max(28, Math.min(74, cam.fov + e.deltaY * 0.02)); cam.updateProjectionMatrix(); } }, { passive: true });
   document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
@@ -235,7 +244,9 @@ async function main() {
     if (quick || clock.hour !== was) { if (quick) lightT = Math.min(lightT, 0.3); const due = (lightT -= dt) < 0; if (due) lightT = 10; showWeather(due || (turning && air.done) || (swept && !clock.sweeping)); } else sky.drift(total);
     fall.update(dt, total, air.now.rain, air.now.flakes);
     if (playing) {
-      const f = (keys.down('KeyW', 'ArrowUp') ? 1 : 0) - (keys.down('KeyS', 'ArrowDown') ? 1 : 0), s = (keys.down('KeyD', 'ArrowRight') ? 1 : 0) - (keys.down('KeyA', 'ArrowLeft') ? 1 : 0), i = menu.hidden === false ? { forward: 0, side: 0, fast: false } : auto.active ? auto.steer(player, dt) : { forward: f, side: s, fast: keys.down('ShiftLeft', 'ShiftRight') };
+      const thumb = touch.intent(); knob.hidden = !touch.stick; if (touch.stick) { const q = touch.stick, dx = q.x - q.x0, dy = q.y - q.y0, k = Math.min(1, 56 / (Math.hypot(dx, dy) || 1)); knob.style.transform = `translate(${q.x0}px, ${q.y0}px)`; (knob.firstElementChild as HTMLElement).style.transform = `translate(${dx * k}px, ${dy * k}px)`; }
+      if (thumb && (thumb.forward || thumb.side)) { taught = 9; if (auto.active) { auto.stop(); auto.lost = false; onward = false; } gaze.cancel(); if (sitting.settled) sitting.stand(); } else if (byTouch) taught += dt;
+      const f = (keys.down('KeyW', 'ArrowUp') ? 1 : 0) - (keys.down('KeyS', 'ArrowDown') ? 1 : 0), s = (keys.down('KeyD', 'ArrowRight') ? 1 : 0) - (keys.down('KeyA', 'ArrowLeft') ? 1 : 0), i = menu.hidden === false ? { forward: 0, side: 0, fast: false } : auto.active ? auto.steer(player, dt) : thumb ?? { forward: f, side: s, fast: keys.down('ShiftLeft', 'ShiftRight') };
       if (auto.arrived) { auto.arrived = false; const s = route.arrive(); if (s) read(guide.open(s)); }
       if (sitting.active) { sitting.update(dt, player, 1.68); if (!sitting.active) people.reserved = null; } else if (tram.active) tram.update(dt, i, player); else if (voyage.active) voyage.update(dt, total, i, player); else player.update(dt, i); steering += (-i.side * 0.35 / (1 + player.speed * 0.4) - steering) * (1 - Math.exp(-dt * 7));
       if (bike && auto.active) player.yaw += Math.atan2(Math.sin(player.heading - player.yaw), Math.cos(player.heading - player.yaw)) * (1 - Math.exp(-dt * 1.5));
@@ -276,7 +287,7 @@ async function main() {
     if (playing && (mapT -= dt) < 0) {
       mapT = 0.066; if (menu.hidden) { guide.update(0.066, guest()); if (!guide.card) onward = false; tale.show(guide.offer, guide.card, guide.card ? whereIs(player, target(guide.card)) : null); } map.draw(p.x, p.z, p.yaw, props.bikes);
       const b = riding || voyage.active || sitting.active || tram.active ? null : nearBike(), chair = b || p.speed > 2.4 ? null : nearSeat(), sea = riding || sitting.active ? null : tram.active ? tramHint() : boatHint() ?? (voyage.active || auto.active ? null : tramHint()); if (sitting.settled) satFor += 0.066; else satFor = 0;
-      say(canWait() && !riding ? `<kbd>E</kbd>Czekam do ${nextShow(clock.hour)}:00, zegar zagra` : waiting ? null : sitting.active ? (sitting.settled && satFor < 5 ? '<kbd>E</kbd>Wstaję' : null) : sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : route.goal && !auto.active && !auto.lost && (p.speed < 0.3 || total % 40 < 5) ? `<kbd>T</kbd>Idziemy dalej: ${html(route.goal.pl)}` : chair && !auto.active ? `<kbd>E</kbd>${chair.place ? `Siadam: ${html(chair.place)}` : 'Siadam na ławce'}` : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
+      if (byTouch && taught < 8 && !auto.active) say('Lewy kciuk chodzi, prawy się rozgląda'); else say(canWait() && !riding ? `<kbd>E</kbd>Czekam do ${nextShow(clock.hour)}:00, zegar zagra` : waiting ? null : sitting.active ? (sitting.settled && satFor < 5 ? '<kbd>E</kbd>Wstaję' : null) : sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : route.goal && !auto.active && !auto.lost && (p.speed < 0.3 || total % 40 < 5) ? `<kbd>T</kbd>Idziemy dalej: ${html(route.goal.pl)}` : chair && !auto.active ? `<kbd>E</kbd>${chair.place ? `Siadam: ${html(chair.place)}` : 'Siadam na ławce'}` : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
       const river_ = voyage.active ? 1 : Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
       sound.update({ crowd: Math.max(0.15, rynek, most) * air.now.walkers * (0.12 + 0.88 * life.walkers), night: scenery.lamps, river: river_, trees: Math.max(0.15, 1 - Math.hypot(p.x + 200, p.z - 60) / 160), tram: trams.nearest, busker: dry ? Math.hypot(p.x - spot[0], p.z - spot[1]) : Infinity, rain: air.now.rain, snow: air.now.snow, moving: p.speed, bike: riding, travelled: p.travelled });
     }
@@ -286,7 +297,7 @@ async function main() {
     renderer.info.reset(); post.render(total, dt);
     if (photo) { photo = false; savePhoto(canvas); }
     // Rozdzielczość dopasowuje się do karty graficznej, żeby ruch był płynny.
-    if (total > 4 && !document.hidden) { if (dt > 1 / 42) { slow += dt; fast = 0; } else { slow = Math.max(0, slow - dt * 0.5); fast += dt; } const ratio = Math.min(devicePixelRatio, QUALITY[quality].ratio); if (slow > 1.5 && ratio * scale > 0.8 && !pinned) { scale *= 0.87; slow = fast = 0; resize(); } else if (fast > 20 && scale < 1 && !pinned) { scale = Math.min(1, scale * 1.12); fast = 0; resize(); } }
+    if (total > 4 && !document.hidden) { if (dt > 1 / 42) { slow += dt; fast = 0; } else { slow = Math.max(0, slow - dt * 0.5); fast += dt; } const ratio = sharpness(); if (slow > 1.5 && ratio * scale > 0.8 && !pinned) { scale *= 0.87; slow = fast = 0; resize(); } else if (fast > 20 && scale < 1 && !pinned) { scale = Math.min(1, scale * 1.12); fast = 0; resize(); } }
   };
   renderer.setAnimationLoop(frame);
   // Sterownik potrafi zabrać stronie kartę graficzną; zamiast zamrożonego obrazu gość widzi, co zrobić.
