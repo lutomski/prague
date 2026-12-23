@@ -4,6 +4,7 @@ import { area, pointInRing, rng, unpack } from '../data/geo.ts';
 import type { P2 } from '../data/geo.ts';
 import type { Terrain } from './terrain.ts';
 import { leafTexture } from './textures.ts';
+import { twigTexture } from './twigs.ts';
 import type { TextureSet } from './textures.ts';
 import { Tiles } from './builder.ts';
 import { SURFACE } from './wetness.ts';
@@ -71,15 +72,22 @@ function trunk(r: () => number): THREE.BufferGeometry {
 }
 
 export function createVegetation(city: CityData, terrain: Terrain, scans: TextureSet): { object: THREE.Group; trunks: TreeSpot[]; update(t: number, eye: THREE.Vector3): void } {
-  const object = new THREE.Group(), r = rng(99), tex = leafTexture(scans.leaves), time = { value: 0 };
+  const object = new THREE.Group(), r = rng(99), tex = leafTexture(scans.leaves), bare = twigTexture(), time = { value: 0 };
   const leaf = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95, color: new THREE.Color(0.55, 0.62, 0.42) });
   leaf.onBeforeCompile = (s) => {
-    s.uniforms.uT = time; s.uniforms.uGlow = SURFACE.uGlow;
+    s.uniforms.uT = time; s.uniforms.uGlow = SURFACE.uGlow; s.uniforms.uTwig = { value: bare }; s.uniforms.uBare = SURFACE.uSnow;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wo = instanceMatrix[3]; float sw = sin(uT * 1.3 + wo.x * 0.21 + wo.z * 0.17 + position.y * 0.35) * 0.05 + sin(uT * 3.1 + position.x * 2.3 + wo.x) * 0.02;
       transformed.xz += sw * vec2(1.0, 0.6) * max(0.0, position.y - 2.0) * 0.4;`);
     // Karty liści świecą jednakowo z obu stron i przepuszczają trochę światła.
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); { vec3 eyeDir = normalize(vViewPosition); float back = dot(normal, eyeDir); if (back < 0.15) normal = normalize(normal + eyeDir * (0.15 - back)); } vec3 nonPerturbedNormal = normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.3, 0.32, 0.14) * uGlow;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow, uBare; uniform sampler2D uTwig;')
+      // Liście opadają kępkami w miarę, jak przybywa śniegu; pod nimi są gołe gałęzie.
+      .replace('#include <map_fragment>', `float bareHere = 0.0; vec4 twig = vec4(0.0);
+        if (uBare > 0.001) { vec2 cl = floor(vMapUv * 9.0); bareHere = step(fract(sin(dot(cl, vec2(12.9898, 78.233)) + vColor.g * 41.0) * 43758.5453) * 0.98 + 0.01, uBare); twig = texture2D(uTwig, vMapUv);
+          // Z daleka cienkie gałązki uśredniają się do zera; wzmocnienie utrzymuje gęstość korony.
+          vec2 dx = dFdx(vMapUv) * 1024.0, dy = dFdy(vMapUv) * 1024.0; twig.a = min(1.0, twig.a * (1.0 + 0.36 * max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))))); }
+        #include <map_fragment>`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (bareHere > 0.5) diffuseColor = vec4(twig.rgb * (0.95 + 0.4 * vColor.g), twig.a);').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); { vec3 eyeDir = normalize(vViewPosition); float back = dot(normal, eyeDir); if (back < 0.15) normal = normalize(normal + eyeDir * (0.15 - back)); } vec3 nonPerturbedNormal = normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.3, 0.32, 0.14) * uGlow;');
   };
   const bark = new THREE.MeshStandardMaterial({ color: '#b5a898', roughness: 1, map: scans.bark.map });
   const kinds = [0, 1, 2].map((k) => ({ hi: crown(r, 420, 2.9 + k * 0.35, 6.4 + k * 0.8, 2.3, 0.8), lo: crown(r, 34, 2.9 + k * 0.35, 6.4 + k * 0.8, 2.3, 1.85), t: trunk(r) }));
