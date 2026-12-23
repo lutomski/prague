@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { BEDS, HITS, STEPS, TRACKS, levels, variant } from '../src/audio/mix.ts';
 import type { Hear } from '../src/audio/mix.ts';
-const calm: Hear = { crowd: 0.5, river: 0, trees: 1, tram: 999, busker: 999, moving: 0, bike: false, travelled: 0, rain: 0, snow: 0, night: 0 };
+const calm: Hear = { crowd: 0.5, river: 0, trees: 1, tram: 999, car: 999, busker: 999, moving: 0, bike: false, travelled: 0, rain: 0, snow: 0, night: 0 };
 const picks = JSON.parse(readFileSync('scripts/sounds.json', 'utf8')) as Record<string, { kind: string; cuts?: Record<string, number[]> }>;
 test('każdy dźwięk z listy ma plik, a całość nie obciąża wczytywania', () => {
   const names = [...Object.keys(BEDS), ...HITS, ...TRACKS, ...Object.keys(STEPS)]; let sum = 0;

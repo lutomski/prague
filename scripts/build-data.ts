@@ -1,4 +1,5 @@
 // Zamienia surowe dane OSM i terenu z .cache/ na zwarty public/data/prague.json.
+import { makeDrives } from './drives.ts';
 import { Terrain } from '../src/world/terrain.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -342,7 +343,9 @@ for (const r of transit) {
   }
 }
 const metro = transit.filter((e) => e.type === 'node' && e.tags?.railway === 'subway_entrance').map((e) => project(e.lat!, e.lon!)).filter((p) => inBox(p)).map((p) => p.map((v) => +v.toFixed(1)) as P2);
-const city: CityData = { lines, metro, buildings, far, roads, plazas, water, ponds, greens, walls: walls.filter((w) => !onDeck(w)), trams, points, bridges, terrain };
+const seed = ((s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; })(4711), rim = (p: P2) => !inBox(p, -45);
+const drives = makeDrives(core as Parameters<typeof makeDrives>[0], (a, b) => project(a, b) as P2, rim, seed, 26);
+const city: CityData = { lines, metro, drives, buildings, far, roads, plazas, water, ponds, greens, walls: walls.filter((w) => !onDeck(w)), trams, points, bridges, terrain };
 const json = JSON.stringify(city);
 writeFileSync(new URL('../public/data/prague.json', import.meta.url), json);
 const kinds: Record<string, number> = {};

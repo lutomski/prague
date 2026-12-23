@@ -44,6 +44,8 @@ export interface CityData {
   lines: { ref: string; to: string; p: number[]; stops: { n: string; s: number }[] }[];
   /** Wejścia do metra. */
   metro: [number, number][];
+  /** Trasy samochodów: środek pasa co 2 m i prędkość odcinkami [od punktu, km/h]. */
+  drives: { p: number[]; v: number[] }[];
   points: PointItem[];
   bridges: { id: number; n: string; o: number[] }[];
   terrain: TerrainData;

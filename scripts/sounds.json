@@ -38,6 +38,12 @@
   "file": "tramwaj-3.mp3",
   "elevenlabs": "nMSF16N9bA7M8W7eOklB"
  },
+ "car": {
+  "kind": "loop",
+  "file": "auto-4.mp3",
+  "filter": "highpass=f=60",
+  "elevenlabs": "dPKMcRKzkfP5GqAdJmXP"
+ },
  "bike": {
   "kind": "loop",
   "file": "rower-2.mp3",

@@ -29,7 +29,7 @@ test('podpis na zdjęciu wymienia źródła map i mieści się w kadrze', () => 
 test('awaria dźwięku nie blokuje startu ani klatek', () => {
   const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.stubGlobal('AudioContext', class { state = 'running'; close() { return Promise.resolve(); } createGain() { throw new Error('brak urządzenia'); } });
-  const s = new Sound(); expect(() => s.start()).not.toThrow(); expect(() => { s.update({ crowd: 1, river: 1, trees: 1, tram: 9, busker: 9, moving: 1, bike: false, travelled: 3, rain: 0, snow: 0, night: 0 }); s.toggle(); s.orloj('godzina', 0); s.pause(true); }).not.toThrow();
+  const s = new Sound(); expect(() => s.start()).not.toThrow(); expect(() => { s.update({ crowd: 1, river: 1, trees: 1, tram: 9, car: 9, busker: 9, moving: 1, bike: false, travelled: 3, rain: 0, snow: 0, night: 0 }); s.toggle(); s.orloj('godzina', 0); s.pause(true); }).not.toThrow();
   vi.unstubAllGlobals(); quiet.mockRestore();
 });
 test('nocą świeci część okien wschodniej strony Rynku, każde o swojej godzinie', () => {
