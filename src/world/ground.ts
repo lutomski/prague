@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import pc from 'polygon-clipping';
 import type { CityData } from '../data/types.ts';
+import { zebra } from './zebra.ts';
 import { unpack } from '../data/geo.ts';
 import type { P2 } from '../data/geo.ts';
 import type { Terrain } from './terrain.ts';
@@ -105,7 +106,7 @@ export function createGround(city: CityData, terrain: Terrain, mat: Materials, t
     }
   });
   for (const t of tiles.map.values()) g.add(t.mesh(mat.stone));
-  g.add(tramRails(city, terrain), gardenWalls(city, terrain, mat));
+  g.add(tramRails(city, terrain), zebra(city, terrain), gardenWalls(city, terrain, mat));
   return g;
 }
 

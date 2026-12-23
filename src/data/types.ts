@@ -25,7 +25,7 @@ export interface Building {
   /** Szkielet dachu: wierzchołki [x, z, odległość, ...] i ściany. */
   sk?: { v: number[]; f: number[][] };
 }
-export interface Road { k: 'road' | 'ped' | 'foot' | 'steps'; w: number; p: number[]; n?: string; br?: 1; tn?: 1 }
+export interface Road { k: 'road' | 'ped' | 'foot' | 'steps'; w: number; p: number[]; n?: string; br?: 1; tn?: 1; /** przejście dla pieszych, 2 z pasami */ cr?: 1 | 2 }
 export interface Area { k: string; o: number[]; h?: number[][] }
 /** t: rodzaj lokalu, o: ma ogródek według mapy. */
 export interface PointItem { k: string; x: number; z: number; n?: string; d?: number; t?: string; o?: 1 }
