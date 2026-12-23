@@ -39,5 +39,6 @@ export class Guide {
     this.offer = this.near && this.near !== this.card && !this.card && (g.bike ? this.still > 0.3 : fresh || this.still > PAUSE) ? this.near : null;
   }
   /** `H`: otwiera historię z okolicy albo zamyka otwartą. Zwraca świeżo otwartą. */
-  toggle(): Story | null { if (this.card) { this.card = null; return null; } if (!this.near) return null; this.card = this.near; this.offer = null; this.known.add(this.card.id); return this.card; }
+  toggle(): Story | null { if (this.card) { this.card = null; return null; } return this.near && this.open(this.near); }
+  open(s: Story): Story { this.card = s; this.offer = null; this.known.add(s.id); return s; }
 }

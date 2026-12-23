@@ -24,7 +24,7 @@ npm run build    # production site in dist/
 | `E` | get on or off a bike, tram or river boat, sit down or stand up |
 | `B` | bicycle bell |
 | `H` | read the story of the place you are looking at |
-| `T` | walk by itself |
+| `T` | walk by itself, or go on to the next stop of the guided route (start it in `Esc`, Historie) |
 | `C` | third-person view |
 | `P` | take a photo |
 | `M` | sound on or off |
