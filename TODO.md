@@ -32,7 +32,7 @@ Kolejka, każdy punkt osobnym PR:
   Blendera; `tests/bridgeSculptures.test.ts` pilnuje części, rozmiaru pliku i kierunku ścian.
 
 - **Wschodnia strona Rynku** (`src/landmarks/eastSide.ts`): układ fasad jest ze zdjęć, wymiary detali szacowane, stiuk
-  i fresk uproszczone. Okna tych trzech frontów nie świecą nocą. Ryzality i kolumny pałacu z mapy są pominięte w `SKIP`.
+  i fresk uproszczone. Ryzality i kolumny pałacu z mapy są pominięte w `SKIP`.
 
 - **Pełna godzina** (`src/landmarks/orlojHour.ts`): atrybuty apostołów są umowne, a tłum nie zbiera się przed
   przedstawieniem. Dźwięku dzwonka, koguta i dzwonu nikt jeszcze nie sprawdził na słuch.
@@ -77,10 +77,6 @@ Kolejka, każdy punkt osobnym PR:
 
 - **Przejścia przez budynki** (`src/world/passages.ts`): Bycze schody prowadzą z ogrodu Na Valech na dziedziniec Zamku.
   Naprawdę mają zakręty i kilka poziomów, tu są jednym prostym biegiem. Kolejne przejście to nowy wpis w `PASSAGES`.
-- **Drobiazgi z recenzji.** Brak komunikatu po utracie kontekstu WebGL (`src/main.ts`); puszczenie `W`
-  przy trzymanym Cmd może zostawić ruch (`src/player/input.ts`); każde zsiadanie tworzy nową geometrię
-  roweru (`src/main.ts`, `dismount`); zdjęcia pod `P` nie mają podpisu OpenStreetMap; błąd `AudioContext`
-  blokuje start (`src/main.ts`, `begin`).
 
 ## Znane uproszczenia
 
