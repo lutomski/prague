@@ -20,6 +20,7 @@ import { createProps } from './life/props.ts';
 import { Pigeons, River } from './life/traffic.ts';
 import { Trams, tramLights } from './life/trams.ts';
 import { Cars } from './life/carFleet.ts';
+import { park, squeeze } from './life/parked.ts';
 import { createTransit } from './world/transit.ts';
 import { Gaze, Guide, whereIs } from './story/guide.ts';
 import type { Target } from './story/guide.ts';
@@ -98,13 +99,14 @@ async function main() {
   const props = await createProps(city, world, graph, mat, [START[0] - 6, START[1] + 4]);
   const charles = decks.find((d) => d.name === 'Karlův most')!, onDeck = (s: number, off: number): P2 => { const o = charles.at(s); return [o.p[0] - o.d[1] * off, o.p[1] + o.d[0] * off]; };
   const groups = [{ at: [699, -6] as P2, n: 9, spread: 14, look: [693, -22] as P2 }, { at: [745, -55] as P2, n: 9, spread: 55 }, { at: [790, -80] as P2, n: 5, spread: 30 }, { at: [232, 76] as P2, n: 5, spread: 18, look: [186, 70] as P2 }, { at: [-540, -120] as P2, n: 5, spread: 40 }, ...[70, 150, 215, 280, 345, 410].map((s, i) => ({ at: onDeck(s, i % 2 ? 2.8 : -2.8), n: 2, spread: 3.5 }))];
+  const parked = park(city, world, graph); squeeze(graph, parked); for (const c of parked) for (const k of [-0.32, 0, 0.32]) world.addPost(c.x + Math.sin(c.yaw) * c.type.len * k, c.z + Math.cos(c.yaw) * c.type.len * k, c.type.width / 2, c.y);
   const people = new People(crowd, graph, world, props.seats, groups, 280, START), trams = new Trams(city, world, crowd.people, clock.hour), tram = trams.ride, transit = createTransit(city, world, trams.traffic), river = new River(world), cruise = new Cruise(world, crowd.people), voyage = cruise.voyage, pigeons = new Pigeons(world, [{ at: [762, -50], n: 34 }, { at: [712, -60], n: 16 }, { at: [236, 82], n: 10 }, { at: [-535, -112], n: 14 }]);
   // Akordeonista przy balustradzie, z otwartym futerałem.
   const spot = onDeck(238, -3.7), by = charles.height(238), busker: Pose = { who: crowd.people.findIndex((p) => p.name === 'Male_Adult_08'), x: spot[0], y: by, z: spot[1], yaw: Math.atan2(charles.at(238).p[0] - spot[0], charles.at(238).p[1] - spot[1]), clip: 'play', frame: 0, scale: 1, shade: 0.4 };
   const box = new THREE.Group(), accordion = new Accordion(), dark = new THREE.MeshStandardMaterial({ color: '#1d1b1c', roughness: 0.6 }); accordion.object.position.set(spot[0], by, spot[1]); box.add(accordion.object);
   const open = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.42), dark); open.position.set(0.2, 0.05, 1.15); const pitch = new THREE.Group(); pitch.add(open); pitch.position.set(spot[0], by, spot[1]); pitch.rotation.y = busker.yaw; box.add(pitch);
   let traffic = true; try { traffic = localStorage.getItem('praga-auta') !== 'nie'; } catch { /* jw. */ }
-  const cars = new Cars(city, world, clock.hour, traffic);
+  const cars = new Cars(city, world, clock.hour, traffic, parked);
   const ride = new RidingBike(bikeMaterial()), loose = new LooseBikes();
   scene.add(props.object, crowd.object, trams.object, cars.object, transit.object, river.object, cruise.object, cruise.wakes, pigeons.object, box, ride.object, loose.object, fall.object, people.umbrellas.mesh);
   await status('Zapalam latarnie…', 0.9);

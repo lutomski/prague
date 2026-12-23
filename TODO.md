@@ -14,11 +14,14 @@ Kolejka, każdy punkt osobnym PR:
    wszystkie pozostałe posągi mostu, pomniki na placach i kościoły.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
-2. Zaparkowane auta, potem autobusy.
+2. Autobusy 194 i 207.
 3. Wnioski trzech ekspertów, co dalej: `docs/next-steps.md`.
 
 ## Nie blokuje
 
+- **Zaparkowane auta** (`src/life/parked.ts`, `scripts/parking.ts`): około 1800 na prawdziwych obrysach parkingów z OSM. Wyłącznik
+  „Samochody” zatrzymuje tylko ruch, stojące zostają. Dalej niż 18 i 50 m rysują się uproszczone bryły (`coarse`). Tam, gdzie
+  aut jest najwięcej (Josefov, okolice Újezdu), klatka jest dłuższa o 2–4 ms. Ruszać z miejsca nie potrafią.
 - **Metro** (`src/metro/`): przejazd linią A Staroměstská–Malostranská w osobnej scenie; `line.ts` to układ stacji i rozkład,
   `passengers.ts` liczy podróżnych wprost z czasu, `light.ts` świetlówki. Tunel jest skrócony do 620 m, sygnał z pociągu dalej
   niż te dwie stacje urywa się w tunelu. Hala przystankowa, posąg w Malostranskiej i trzecie schody pominięte. Zejście jest przy
