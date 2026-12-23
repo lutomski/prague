@@ -25,6 +25,7 @@ const queries: Record<string, string> = {
   );out geom;`,
   water: `[out:json][timeout:120];(way["natural"="water"](${FAR});relation["natural"="water"](${FAR}););out geom;`,
   far: `[out:json][timeout:120];(way["building"](${FAR});relation["building"](${FAR});way["landuse"="forest"](${FAR});way["natural"="wood"](${FAR});way["leisure"="park"](${FAR});relation["leisure"="park"](${FAR}););out geom;`,
+  parking: `[out:json][timeout:60];(way["amenity"="parking"](${CORE});way["amenity"="parking_space"](${CORE}););out tags geom;`,
   transit: `[out:json][timeout:120];(relation["route"~"^(tram|bus)$"](${CORE});)->.r;.r out body;way(r.r)(${FAR});out geom;node(r.r)(${CORE});out;(node["railway"="subway_entrance"](${CORE});node["highway"="bus_stop"](${CORE});node["railway"="tram_stop"](${CORE}););out;`,
 };
 
