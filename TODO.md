@@ -9,13 +9,15 @@ Kolejka, każdy punkt osobnym PR:
 
 1. Wirtualny spacer po Pradze. Decyzje i pakiety: `docs/virtual-walk-design.md`, badania: `docs/research/`.
    Zrobione: historie przy miejscach (pakiet 1), ślady w bruku i na murze (pakiet 2),
-   trasa „Od Orloja pod Ścianę Lennona” (pakiet 3). Dalej po kolei:
-   - pełna godzina pod Orlojem;
+   trasa „Od Orloja pod Ścianę Lennona” (pakiet 3), pełna godzina pod Orlojem (pakiet 4). Dalej po kolei:
    - wschodnia strona Rynku;
    - trzy rzeźby mostu.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
 ## Nie blokuje
+
+- **Pełna godzina** (`src/landmarks/orlojHour.ts`): atrybuty apostołów są umowne, a tłum nie zbiera się przed
+  przedstawieniem. Dźwięku dzwonka, koguta i dzwonu nikt jeszcze nie sprawdził na słuch.
 
 - **Ślady** (`src/landmarks/traces.ts`): malunki na Ścianie Lennona są własne, rysowane w kodzie, nie kopie prawdziwych.
   Rozstaw krzyży i ustawienie tablicy południka są przybliżone, bo źródła ich nie podają.
