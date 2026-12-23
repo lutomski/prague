@@ -5,7 +5,7 @@ import type { View } from '../world/parts.ts';
 /** Rysuje setki animowanych postaci: pozy kości leżą w teksturze, skórowanie liczy karta graficzna. */
 interface Lod { n: number; i: number; pos: number; nor: number; uv: number; si: number; sw: number; idx: number }
 interface Person { name: string; bones: number; frames: number; mats: number; height: number; clips: Record<string, number[]>; /** punkt chwytu parasola w układzie postaci */ grip: number[]; /** letni ubiór, nie na śnieg */ light?: boolean; /** telefon w dłoni: macierze 3x4 na klatkę klipu */ held?: Record<string, number>; lods: Lod[] }
-export type Clip = 'walk' | 'stroll' | 'idle' | 'look' | 'sit' | 'brolly' | 'ride' | 'talk' | 'phone' | 'photo' | 'pick' | 'sit2';
+export type Clip = 'walk' | 'stroll' | 'idle' | 'look' | 'sit' | 'brolly' | 'ride' | 'talk' | 'phone' | 'photo' | 'pick' | 'sit2' | 'play';
 export interface Pose { who: number; x: number; y: number; z: number; yaw: number; lean?: number; clip: Clip; /** klatka w klipie, z ułamkiem */ frame: number; scale: number; shade: number; /** 0..1: jak wysoko ręka podniosła parasol */ raise?: number; /** poprzedni ruch, z którego postać płynnie przechodzi */ from?: { clip: Clip; frame: number }; /** 1..0: ile zostało z poprzedniego ruchu */ fade?: number; /** tusza: szerokość względem wzrostu */ girth?: number }
 /** Numer koloru ubrania; ten sam podział robi shader. */
 export const TINTS = 6, tintOf = (shade: number) => Math.floor(((shade * 7) % 1) * TINTS);

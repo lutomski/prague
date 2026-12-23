@@ -13,6 +13,7 @@ import { RidingBike, bikeMaterial } from './life/bike.ts';
 import { Crowd } from './life/crowd.ts';
 import type { Pose } from './life/crowd.ts';
 import { Cruise } from './life/boat.ts';
+import { Accordion } from './life/accordion.ts';
 import { People } from './life/people.ts';
 import { createProps } from './life/props.ts';
 import { Pigeons, River } from './life/traffic.ts';
@@ -92,10 +93,9 @@ async function main() {
   const groups = [{ at: [699, -6] as P2, n: 9, spread: 14, look: [693, -22] as P2 }, { at: [745, -55] as P2, n: 9, spread: 55 }, { at: [790, -80] as P2, n: 5, spread: 30 }, { at: [232, 76] as P2, n: 5, spread: 18, look: [186, 70] as P2 }, { at: [-540, -120] as P2, n: 5, spread: 40 }, ...[70, 150, 215, 280, 345, 410].map((s, i) => ({ at: onDeck(s, i % 2 ? 2.8 : -2.8), n: 2, spread: 3.5 }))];
   const people = new People(crowd, graph, world, props.seats, groups, 280, START), trams = new Trams(city, world, crowd.people, clock.hour), tram = trams.ride, transit = createTransit(city, world, trams.traffic), river = new River(world), cruise = new Cruise(world, crowd.people), voyage = cruise.voyage, pigeons = new Pigeons(world, [{ at: [762, -50], n: 34 }, { at: [712, -60], n: 16 }, { at: [236, 82], n: 10 }, { at: [-535, -112], n: 14 }]);
   // Akordeonista przy balustradzie, z otwartym futerałem.
-  const spot = onDeck(238, -3.7), by = charles.height(238), busker: Pose = { who: crowd.people.findIndex((p) => p.name === 'Male_Adult_08'), x: spot[0], y: by, z: spot[1], yaw: Math.atan2(charles.at(238).p[0] - spot[0], charles.at(238).p[1] - spot[1]), clip: 'idle', frame: 0, scale: 1, shade: 0.4 };
-  const box = new THREE.Group(), red = new THREE.MeshPhysicalMaterial({ color: '#8f1d1a', roughness: 0.25, clearcoat: 1 }), dark = new THREE.MeshStandardMaterial({ color: '#1d1b1c', roughness: 0.6 });
-  for (const [x, w, m] of [[-0.17, 0.12, red], [0, 0.24, dark], [0.17, 0.12, red]] as const) { const q = new THREE.Mesh(new THREE.BoxGeometry(w, 0.36, 0.17), m); q.position.set(x, 1.18, 0.24); q.castShadow = true; box.add(q); }
-  const open = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.42), dark); open.position.set(0.2, 0.05, 1.15); box.add(open); box.position.set(spot[0], by, spot[1]); box.rotation.y = busker.yaw;
+  const spot = onDeck(238, -3.7), by = charles.height(238), busker: Pose = { who: crowd.people.findIndex((p) => p.name === 'Male_Adult_08'), x: spot[0], y: by, z: spot[1], yaw: Math.atan2(charles.at(238).p[0] - spot[0], charles.at(238).p[1] - spot[1]), clip: 'play', frame: 0, scale: 1, shade: 0.4 };
+  const box = new THREE.Group(), accordion = new Accordion(), dark = new THREE.MeshStandardMaterial({ color: '#1d1b1c', roughness: 0.6 }); accordion.object.position.set(spot[0], by, spot[1]); box.add(accordion.object);
+  const open = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.42), dark); open.position.set(0.2, 0.05, 1.15); const pitch = new THREE.Group(); pitch.add(open); pitch.position.set(spot[0], by, spot[1]); pitch.rotation.y = busker.yaw; box.add(pitch);
   const ride = new RidingBike(bikeMaterial());
   scene.add(props.object, crowd.object, trams.object, transit.object, river.object, cruise.object, cruise.wakes, pigeons.object, box, ride.object, fall.object, people.umbrellas.mesh);
   await status('Zapalam latarnie…', 0.9);
@@ -261,7 +261,7 @@ async function main() {
 
     // Zapas 12 stopni ponad kadr, żeby nic nie wyskakiwało na brzegach.
     Object.assign(seenBy, { x: eye.x, z: eye.z, dx: -Math.sin(p.yaw), dz: -Math.cos(p.yaw), cos: Math.abs(p.pitch) > 0.7 ? -1 : Math.cos(Math.min(3, Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect) + 0.21)) });
-    busker.frame += dt * 4; busker.yaw += Math.sin(total * 1.7) * dt * 0.05;
+    busker.frame += dt * 9; busker.yaw += Math.sin(total * 1.7) * dt * 0.05; accordion.set(busker.frame); accordion.object.rotation.y = busker.yaw;
     people.update(dt, seenBy, p, extra); river.update(dt, life.walkers > 0.5 && scenery.lamps < 0.5, away); pigeons.update(dt, p, scenery.lamps < 0.6, away); if (pigeons.scared) sound.flutter();
     props.update(seenBy); buildings.update(eye, 130); water.update(total); trees.update(total, eye);
     // Pełna godzina: na prośbę gościa albo gdy doba płynie, co trzecia.

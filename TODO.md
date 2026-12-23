@@ -18,6 +18,8 @@ Kolejka, każdy punkt osobnym PR:
 
 ## Nie blokuje
 
+- **Akordeonista** (`src/life/accordion.ts`, poza `play` w `scripts/build-people.py`): wymiary instrumentu są w obu
+  plikach i muszą się zgadzać, pilnuje tego `tests/accordion.test.ts`. Palce nie idą za melodią.
 - **Rzeźby mostu** (`scripts/build-statues.py`, `src/landmarks/bridgeSculptures.ts`): Nepomucen, Kalwaria i Bruncvík
   są wymodelowani według zdjęć, bez skanów, więc twarze i płaskorzeźby są uproszczone. Po zmianie skryptu uruchomić
   Blendera; `tests/bridgeSculptures.test.ts` pilnuje części, rozmiaru pliku i kierunku ścian.
