@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Spokojny spacer albo przejażdżka rowerem po centrum Pragi w 3D, zbudowanym z danych mapowych." />
+    <title>Praga: spokojny spacer w 3D</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231b2636'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23d9ae52' stroke-width='2'/%3E%3Cpath d='M16 16V7M16 16l5 4' stroke='%23d9ae52' stroke-width='2'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/ui/style.css" />
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="Widok Pragi w 3D"></canvas>
+    <div class="hud off" id="hud">
+      <div class="place" id="place" aria-live="polite"><b></b><span></span></div>
+      <div class="prompt" id="prompt" hidden></div>
+      <canvas class="map" id="map" aria-hidden="true"></canvas>
+      <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© autorzy OpenStreetMap, teren © ČÚZK</a>
+    </div>
+    <aside class="menu" id="menu" hidden></aside>
+    <main class="start" id="start">
+      <h1>Praga</h1>
+      <p class="lead">Złote popołudnie, od Rynku Staromiejskiego przez most Karola na Malą Stranę. Bez celu i bez pośpiechu.</p>
+      <div class="actions" id="actions"><div class="load" role="status"><i id="bar"></i><span id="status">Wczytuję mapę…</span></div></div>
+      <ul class="keys">
+        <li><kbd>W A S D</kbd>ruch</li><li><kbd>mysz</kbd>rozglądanie</li><li><kbd>Shift</kbd>szybciej</li><li><kbd>E</kbd>rower</li><li><kbd>T</kbd>spacer bez sterowania</li><li><kbd>C</kbd>widok zza pleców</li><li><kbd>P</kbd>zdjęcie</li><li><kbd>M</kbd>dźwięk</li><li><kbd>Esc</kbd>miejsca i ustawienia</li>
+      </ul>
+      <p class="credits">Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© autorzy OpenStreetMap</a>. Rzeźba terenu: ČÚZK, DMR 5G (CC BY 4.0). Materiały i modele: Poly Haven (CC0). Postacie: Microsoft Rocketbox (MIT).</p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

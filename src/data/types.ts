@@ -1,0 +1,45 @@
+/** Format pliku public/data/prague.json. Współrzędne płaskie [x, z, ...] w decymetrach, wysokości w metrach. */
+export type RoofShape = 'hip' | 'flat' | 'pyramid' | 'dome' | 'onion' | 'skillion';
+export type BuildingKind = 'house' | 'church' | 'tower' | 'civic' | 'shed' | 'roof';
+
+export interface Building {
+  id: number;
+  /** Obrys zewnętrzny, przeciwnie do ruchu wskazówek w układzie (x, -z). */
+  o: number[];
+  h?: number[][];
+  /** Spód bryły nad gruntem. */
+  b: number;
+  /** Wysokość okapu nad gruntem. */
+  e: number;
+  /** Wysokość samego dachu. */
+  r: number;
+  s: RoofShape;
+  k: BuildingKind;
+  wc?: string;
+  rc?: string;
+  n?: string;
+  /** Kierunek spadku dachu pulpitowego w stopniach. */
+  d?: number;
+  /** Ściany wspólne z sąsiadem: indeksy krawędzi obrysu. */
+  p?: number[];
+  /** Szkielet dachu: wierzchołki [x, z, odległość, ...] i ściany. */
+  sk?: { v: number[]; f: number[][] };
+}
+export interface Road { k: 'road' | 'ped' | 'foot' | 'steps'; w: number; p: number[]; n?: string; br?: 1; tn?: 1 }
+export interface Area { k: string; o: number[]; h?: number[][] }
+export interface PointItem { k: string; x: number; z: number; n?: string; d?: number }
+export interface TerrainData { x0: number; z0: number; cell: number; nx: number; nz: number; /** decymetry względem lustra Wełtawy */ h: number[] }
+export interface CityData {
+  buildings: Building[];
+  far: { o: number[]; e: number }[];
+  roads: Road[];
+  plazas: Area[];
+  water: Area[];
+  ponds: Area[];
+  greens: Area[];
+  walls: { p: number[]; h: number }[];
+  trams: number[][];
+  points: PointItem[];
+  bridges: { id: number; n: string; o: number[] }[];
+  terrain: TerrainData;
+}
