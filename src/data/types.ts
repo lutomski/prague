@@ -27,7 +27,8 @@ export interface Building {
 }
 export interface Road { k: 'road' | 'ped' | 'foot' | 'steps'; w: number; p: number[]; n?: string; br?: 1; tn?: 1 }
 export interface Area { k: string; o: number[]; h?: number[][] }
-export interface PointItem { k: string; x: number; z: number; n?: string; d?: number }
+/** t: rodzaj lokalu, o: ma ogródek według mapy. */
+export interface PointItem { k: string; x: number; z: number; n?: string; d?: number; t?: string; o?: 1 }
 export interface TerrainData { x0: number; z0: number; cell: number; nx: number; nz: number; /** decymetry względem lustra Wełtawy */ h: number[] }
 export interface CityData {
   buildings: Building[];

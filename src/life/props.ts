@@ -13,6 +13,8 @@ import { COLUMN, createMarianColumn } from '../landmarks/marianColumn.ts';
 import type { Lamp } from '../world/lamplight.ts';
 import type { WalkGraph } from './walkGraph.ts';
 import type { Seat } from './people.ts';
+import { createSigns, menuBoard, tableSetting } from './signs.ts';
+import { findVenues, layGarden, streetFinder } from './venues.ts';
 import type { ParkedBike } from '../player/controller.ts';
 import { bikeMaterial, parkedBikeGeometry } from './bike.ts';
 
@@ -32,17 +34,8 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   const [lamp, set, statue, bench] = await Promise.all([model('street_lamp_01'), model('outdoor_table_chair_set_01'), model('gothic_statue'), model('modular_street_seating', (n) => /^(arm_rest|back_support|crossbar|legs|seat$|seat_back|suspended_support_01)/.test(n), T(1.16, 0, 0))]);
   const object = new THREE.Group(), r = rng(11), seats: Seat[] = [], fields: Field[] = [], used: P2[] = [];
   const field = (m: Model, range: number, cast = true) => { const f = new Field(m, range, cast); fields.push(f); object.add(f.object); return f; };
-  // Odległość od osi najbliższej ulicy: rzeczy nie mogą zagradzać przejścia.
-  const cells = new Map<string, number[]>();
-  graph.edges.forEach((e, i) => { const n = Math.ceil(e.len / 6); for (let k = 0; k <= n; k++) { const p = graph.point(e, k / n, 0), c = `${Math.floor(p.x / 12)},${Math.floor(p.z / 12)}`; (cells.get(c) ?? cells.set(c, []).get(c)!).push(i); } });
-  const street = (x: number, z: number) => {
-    let d = 99, yaw = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of cells.get(`${Math.floor(x / 12) + a},${Math.floor(z / 12) + b}`) ?? []) {
-      const e = graph.edges[i], p = graph.nodes[e.a], q = graph.nodes[e.b], t = Math.max(0, Math.min(1, ((x - p.x) * (q.x - p.x) + (z - p.z) * (q.z - p.z)) / e.len ** 2)), cx = p.x + (q.x - p.x) * t, cz = p.z + (q.z - p.z) * t, w = Math.hypot(x - cx, z - cz);
-      if (w < d) { d = w; yaw = Math.atan2(cx - x, cz - z); }
-    }
-    return { d, yaw };
-  };
+  // Rzeczy nie mogą zagradzać przejścia, więc liczy się odległość od osi najbliższej ulicy.
+  const street = streetFinder(graph);
   const roads = city.roads.filter((q) => q.k === 'road').map((q) => ({ l: unpack(q.p), w: q.w / 2 }));
   const onRoad = (x: number, z: number, m: number) => roads.some(({ l, w }) => l.some((p, i) => { const q = l[i + 1]; if (!q) return false; const L = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * (q[0] - p[0]) + (z - p[1]) * (q[1] - p[1])) / L)); return Math.hypot(x - p[0] - (q[0] - p[0]) * t, z - p[1] - (q[1] - p[1]) * t) < w + m; }));
   const clear = (x: number, z: number, m: number) => { const y = world.groundAt(x, z, -1e9); for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (world.blocked(x + a, z + b, y)) return false; return !used.some((u) => Math.hypot(u[0] - x, u[1] - z) < m * 1.7); };
@@ -104,21 +97,26 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   const tables = field(set, 130), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   const canopy = (c: string) => { const l = [part(new THREE.CylinderGeometry(0.025, 0.025, 2.55, 8), '#6b4d33', { p: [0, 1.27, 0] }), part(new THREE.CylinderGeometry(0.26, 0.3, 0.09, 16), '#4a4a4c', { p: [0, 0.045, 0] }), part(new THREE.ConeGeometry(1.62, 0.55, 8, 1, true), c, { p: [0, 2.5, 0] }), part(new THREE.CylinderGeometry(1.62, 1.6, 0.17, 8, 1, true), c, { p: [0, 2.145, 0] })]; for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + Math.PI / 8 * 0; l.push(tube([[0, 2.42, 0], [Math.sin(a) * 1.58, 2.2, Math.cos(a) * 1.58]], 0.009, '#6b4d33', 4)); } return merge(l); };
   const shades = ['#eadfc6', '#8c2f2b', '#e6e0d2', '#3d5a48'].map((c) => field([{ g: canopy(c), m: cloth }], 170));
-  const pot = field([{ g: merge([part(new THREE.CylinderGeometry(0.3, 0.22, 0.46, 14), '#a8623f', { p: [0, 0.23, 0] }), ...Array.from({ length: 46 }, (_, i) => { const a = i * 2.4, q = Math.sqrt(i / 46) * 0.36; return part(new THREE.IcosahedronGeometry(0.075, 0), i % 3 ? '#4c7238' : ['#c8324a', '#e6c04a', '#d877a0'][i % 9 / 3 | 0], { p: [Math.cos(a) * q, 0.5 + (0.36 - q) * 0.7 + (i % 4) * 0.02, Math.sin(a) * q], r: [i, i * 2, 0], s: [1, 0.7, 1] }); })]), m: cloth }], 90);
+  const pot = field([{ g: merge([part(new THREE.CylinderGeometry(0.3, 0.22, 0.46, 14), '#a8623f', { p: [0, 0.23, 0] }), part(new THREE.CylinderGeometry(0.28, 0.28, 0.02, 14), '#3b2a1e', { p: [0, 0.45, 0] }), ...Array.from({ length: 150 }, (_, i) => {
+    // Liście niżej i na zewnątrz, drobne kwiaty na wierzchu kopuły.
+    const a = i * 2.39996, q = Math.sqrt(i / 150), leaf = i % 5 < 3, h = 0.47 + Math.cos(q * 1.45) * 0.3 + ((i * 37) % 11) * 0.006, R = q * 0.4;
+    return leaf ? part(new THREE.SphereGeometry(0.055, 5, 3), ['#3f6a2e', '#557f3a', '#2f5526'][i % 3], { p: [Math.cos(a) * R, h - 0.03, Math.sin(a) * R], r: [i, a, 0.5], s: [1, 0.22, 0.6] }) : part(new THREE.SphereGeometry(0.03, 6, 4), ['#c8324a', '#e6c04a', '#d877a0', '#f2ece0'][(i * 7) % 4], { p: [Math.cos(a) * R, h + 0.025, Math.sin(a) * R], s: [1, 0.6, 1] });
+  })]), m: cloth }], 90);
+  const top = field([{ g: tableSetting().translate(0, 0.735, 0), m: cloth }], 45, false), board = field([{ g: menuBoard(), m: cloth }], 90), flame = new THREE.MeshStandardMaterial({ color: '#f3e6c8', emissive: '#ff9a3c', roughness: 0.6 }), candle = field([{ g: new THREE.SphereGeometry(0.022, 8, 6).scale(1, 1.5, 1).translate(-0.08, 0.8, 0.12), m: flame }], 90, false);
+  const venues = findVenues(city, world, street); object.add(createSigns(venues));
+  // Osobne ogródki z mapy należą do najbliższego lokalu.
+  for (const p of city.points) if (p.k === 'seating') { const v = [...venues].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (v && Math.hypot(v.x - p.x, v.z - p.z) < 25) v.garden = true; }
   let cafe = 0;
-  for (const p of city.points) if (p.k === 'cafe' || p.k === 'seating') {
-    const y = world.groundAt(p.x, p.z, -1e9), s = world.freeSpot(p.x, p.z, y, 1.15), L = Math.hypot(s[0] - p.x, s[1] - p.z);
-    if (L > 14) continue;
-    const st = street(...s), ox = L > 0.5 ? (s[0] - p.x) / L : Math.sin(st.yaw), oz = L > 0.5 ? (s[1] - p.z) / L : Math.cos(st.yaw), color = cafe++ % 4; let n = 0;
-    for (const [u, v] of [[-1.7, 0.4], [1.7, 0.4], [0, 0.4], [-1.7, 3], [1.7, 3]]) {
-      const x = s[0] + ox * v - oz * u, z = s[1] + oz * v + ox * u;
-      if (street(x, z).d < 2.9 || !clear(x, z, 1.05) || onRoad(x, z, 1.2)) continue;
-      const yy = world.groundAt(x, z, -1e9), a = Math.floor(r() * 4) * 0.785; if (Math.abs(world.groundAt(x + 1, z + 1, -1e9) - yy) > 0.25) continue;
-      tables.add(x, yy, z, a); used.push([x, z]); world.addPost(x, z, 0.75); n++;
-      shades[color].add(x + Math.cos(a) * 0.48, yy, z - Math.sin(a) * 0.48, a);
-      chairs.forEach((c) => { seats.push({ x: x + Math.cos(a) * c.x + Math.sin(a) * c.z, y: yy, z: z - Math.sin(a) * c.x + Math.cos(a) * c.z, yaw: a + c.yaw }); });
+  for (const v of venues) if (v.garden) {
+    const color = cafe++ % 4, set = layGarden(v, (x, z) => street(x, z).d > 2.6 && clear(x, z, 1.05) && !onRoad(x, z, 1.2), (x, z) => world.groundAt(x, z, -1e9));
+    for (const { x, y, z, turn: a } of set) {
+      tables.add(x, y, z, a); top.add(x, y, z, a); candle.add(x, y, z, a); used.push([x, z]); world.addPost(x, z, 0.75);
+      shades[color].add(x + Math.cos(a) * 0.48, y, z - Math.sin(a) * 0.48, a, [0.86, 1, 0.86]); lights.push({ x, y: y + 2.1, z, p: 0.3 });
+      chairs.forEach((c) => { seats.push({ x: x + Math.cos(a) * c.x + Math.sin(a) * c.z, y, z: z - Math.sin(a) * c.x + Math.cos(a) * c.z, yaw: a + c.yaw, place: v.name, view: Math.sin(a + c.yaw) * v.nx + Math.cos(a + c.yaw) * v.nz }); });
     }
-    if (n > 1) for (const u of [-3.1, 3.1]) { const x = s[0] - oz * u, z = s[1] + ox * u; if (clear(x, z, 0.4) && street(x, z).d > 1.6) pot.add(x, world.groundAt(x, z, -1e9), z, r() * 6); }
+    if (!set.length) continue;
+    for (const u of [-1.9, 1.9]) { const x = v.x + v.nx * 0.55 - v.nz * u, z = v.z + v.nz * 0.55 + v.nx * u; if (clear(x, z, 0.35)) pot.add(x, world.groundAt(x, z, -1e9), z, r() * 6); }
+    for (const u of [3, -3, 1.2]) { const x = v.x + v.nx * 1.1 - v.nz * u, z = v.z + v.nz * 1.1 + v.nx * u; if (!clear(x, z, 0.4) || street(x, z).d < 1.4) continue; board.add(x, world.groundAt(x, z, -1e9), z, Math.atan2(v.nx, v.nz) + 0.5); world.addPost(x, z, 0.3); used.push([x, z]); break; }
   }
 
   // Stojaki i rowery: z mapy oraz przy starcie.
@@ -135,7 +133,7 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   };
   rack(start, 6);
   for (const p of city.points) if (p.k === 'bike' && p.x > -1040 && p.x < 945 && p.z > -730 && p.z < 395) rack([p.x, p.z], 4);
-  return { lamps: lights, glow(k) { for (const m of bulbs) m.emissiveIntensity = k * (m === pane ? 3.2 : /bulb/.test(m.name) ? 9 : 2.2); }, object, seats, bikes, update(eye) { for (const f of fields) f.update(eye); } };
+  return { lamps: lights, glow(k) { flame.emissiveIntensity = k * 6; candle.object.visible = k > 0.01; for (const m of bulbs) m.emissiveIntensity = k * (m === pane ? 3.2 : /bulb/.test(m.name) ? 9 : 2.2); }, object, seats, bikes, update(eye) { for (const f of fields) f.update(eye); } };
 }
 /** Krzesła w zestawie, w układzie stolika; ustalane na podstawie modelu. */
 const chairs: Seat[] = [{ x: 0.04, y: 0, z: 0.57, yaw: Math.PI + 0.24 }, { x: -0.06, y: 0, z: -0.5, yaw: 0.27 }];

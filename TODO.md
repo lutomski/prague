@@ -7,20 +7,19 @@ się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 
 Kolejka, każdy punkt osobnym PR:
 
-1. Restauracje i kawiarnie z mapy, siadanie na krześle w ogródku.
-2. Komunikacja miejska jak w Pradze: tramwaje, linie, przystanki.
-3. Najważniejsze zabytki dopracowane w szczegółach (Orloj, Týn, św. Mikołaj, wieże mostowe, katedra),
+1. Komunikacja miejska jak w Pradze: tramwaje, linie, przystanki.
+2. Najważniejsze zabytki dopracowane w szczegółach (Orloj, Týn, św. Mikołaj, wieże mostowe, katedra),
    ładniejsze zwykłe budynki i ogólna jakość obrazu, przy zachowaniu dużej płynności. Najpierw profil
    klatki, potem decyzja, czy wystarczy Three.js z własnymi shaderami, czy potrzebne WebGPU
    lub inny sposób rysowania.
-4. Ludzie, każdy inny i naturalny (`scripts/build-people.py`, `src/life/crowd.ts`, `src/life/people.ts`):
+3. Ludzie, każdy inny i naturalny (`scripts/build-people.py`, `src/life/crowd.ts`, `src/life/people.ts`):
    różne sylwetki, twarze, ubiór (też do pogody) i sposób chodzenia; różne zachowania: jedni się
    rozglądają, inni coś podnoszą, przystają, rozmawiają, robią zdjęcia. Bez przeskoków między ruchami.
    Weryfikacja: w kadrze na Rynku obok siebie nie ma dwóch takich samych osób idących tym samym krokiem.
-5. Menu i ekran startowy od nowa, na samym końcu: trzech niezależnych ekspertów UX proponuje, potem
+4. Menu i ekran startowy od nowa, na samym końcu: trzech niezależnych ekspertów UX proponuje, potem
    jeden spójny projekt. Ma być estetyczne i nie wyglądać jak szablon wygenerowany przez AI
    (`index.html`, `src/ui/style.css`, `fillMenu` w `src/main.ts`).
-6. Wirtualny spacer po Pradze jako całość, po wszystkich punktach wyżej. Dwa zespoły ekspertów:
+5. Wirtualny spacer po Pradze jako całość, po wszystkich punktach wyżej. Dwa zespoły ekspertów:
    - znawcy Pragi: co warto zobaczyć i pokazać, jakie historie i ciekawostki, co jest błędnie odwzorowane;
    - zespół produktowy (UX, grafika, produkt): wybiera, projektuje i ustala kolejność, konsultuje się
      ze znawcami Pragi.
@@ -28,6 +27,9 @@ Kolejka, każdy punkt osobnym PR:
    Fakty o miejscach sprawdzać w źródłach. Wynik: spisany projekt w `docs/`, potem osobne PR.
 
 ## Nie blokuje
+
+- **Lokale** (`src/life/venues.ts`): nazwy i ogródki są z mapy, ale kolory szyldów, markizy, liczba stolików
+  i ich ustawienie są umowne. Około 14% lokali nie ma szyldu, bo nie znaleziono ściany od strony ulicy.
 
 - **Światło latarni jest wypalone w mapie** (`src/world/lamplight.ts`, metr na piksel), więc ludzie i drzewa
   nie rzucają od latarni cieni. Kinkiety w uliczkach bez latarni na mapie są dostawione, nie z danych.
