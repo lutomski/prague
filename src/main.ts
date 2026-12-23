@@ -41,6 +41,7 @@ import { createDecks } from './world/decks.ts';
 import { createGround } from './world/ground.ts';
 import { createMaterials } from './world/materials.ts';
 import type { View } from './world/parts.ts';
+import { createPassages } from './world/passages.ts';
 import { createPost } from './world/post.ts';
 import type { Post } from './world/post.ts';
 import { SUN, Sky } from './world/sky.ts';
@@ -85,7 +86,7 @@ async function main() {
   const details = createDetails(city, buildings.bases, mat); scene.add(sky.dome, sky.light, sky.fill, buildings.object, details.object, createEastSide(city, buildings.bases, mat), createChurches(city, buildings.bases, mat));
   await status('Układam kostkę i napełniam Wełtawę…', 0.65);
   const water = createWater(city, terrain, 1024), trees = createVegetation(city, terrain, tex);
-  scene.add(createGround(city, terrain, mat, tex), water.object, trees.object, createBridges(city, decks, mat), createPetrin(terrain, mat), createTraces(city, terrain));
+  scene.add(createGround(city, terrain, mat, tex), water.object, trees.object, createBridges(city, decks, mat), createPetrin(terrain, mat), createPassages(terrain, mat), createTraces(city, terrain));
   for (const t of trees.trunks) world.addPost(t.x, t.z, 0.3 * t.s);
   await status('Zapraszam ludzi na ulice…', 0.82);
   const orloj = createOrloj(mat); orloj.object.position.set(693.1, terrain.heightAt(693, -20), -21.7); orloj.object.rotation.y = Math.atan2(0.41, 0.91); scene.add(orloj.object); world.addPost(693.1, -21.7, 2.4);

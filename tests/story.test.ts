@@ -11,11 +11,9 @@ const terrain = new Terrain(city.terrain), world = new CollisionWorld(city, terr
 const stand = (x: number, z: number, more = {}) => ({ x, z, speed: 0, bike: false, aboard: false, ...more }), run = (g: Guide, s: number, h: ReturnType<typeof stand>) => { for (let t = 0; t < s; t += 0.1) g.update(0.1, h); };
 
 test('każda historia ma krótki tekst, źródło i miejsce, do którego da się dojść z Rynku', () => {
-  expect(STORIES.filter((s) => s.menuOnly).map((s) => s.id)).toEqual(['zegar-katedry']);
   for (const s of STORIES) {
     expect(s.text.length, s.id).toBeLessThanOrEqual(230); expect(s.sources.length, s.id).toBeGreaterThan(0); for (const [, u] of s.sources) expect(u).toMatch(/^https:\/\//);
     const y = world.groundAt(s.at[0], s.at[1], 1e9), q = world.freeSpot(s.at[0], s.at[1], y, 0.4); expect(Math.hypot(q[0] - s.at[0], q[1] - s.at[1]), s.id).toBeLessThan(2);
-    if (s.menuOnly) continue;
     // Cała droga krok po kroku, z kolizjami: sama trasa na mapie jeszcze nie znaczy, że się nią przejdzie.
     let p: [number, number] = [738, -36], h = world.groundAt(738, -36, -1e9); const way = graph.route(p, s.at, h);
     for (const g of way.map((q): [number, number] => [q.x, q.z])) for (let i = 0; i < 400 && Math.hypot(g[0] - p[0], g[1] - p[1]) > 0.6; i++) { const L = Math.hypot(g[0] - p[0], g[1] - p[1]), k = Math.min(0.4, L) / L; p = world.move(p, [p[0] + (g[0] - p[0]) * k, p[1] + (g[1] - p[1]) * k], h, 0.35) as [number, number]; h = world.groundAt(p[0], p[1], h); }

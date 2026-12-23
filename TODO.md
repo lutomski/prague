@@ -75,14 +75,11 @@ Kolejka, każdy punkt osobnym PR:
   (`QUALITY`, automatyczna rozdzielczość), `src/world/buildings.ts` (przebieg głębi),
   `src/world/vegetation.ts` (zasięg szczegółowych drzew).
 
-- **Dojście na Hradczany.** Trasa z Rynku dochodzi już do (-697, -386), tuż za skrzydłem pałacu. Na dziedziniec
-  brakuje jednego przejścia: Byczych schodów (Býčí schodiště), ok. 13 m przez budynek. Do tego czasu wchodzi się
-  z menu. Potrzebny otwór w `src/physics/collision.ts` i `src/world/buildings.ts` dla tej drogi (`tn` w danych).
-  Weryfikacja: zdjąć `menuOnly` z historii o zegarze katedry, `tests/story.test.ts` przejdzie całą drogę.
+- **Przejścia przez budynki** (`src/world/passages.ts`): Bycze schody prowadzą z ogrodu Na Valech na dziedziniec Zamku.
+  Naprawdę mają zakręty i kilka poziomów, tu są jednym prostym biegiem. Kolejne przejście to nowy wpis w `PASSAGES`.
 - **Drobiazgi z recenzji.** Brak komunikatu po utracie kontekstu WebGL (`src/main.ts`); puszczenie `W`
   przy trzymanym Cmd może zostawić ruch (`src/player/input.ts`); każde zsiadanie tworzy nową geometrię
-  roweru (`src/main.ts`, `dismount`); na dachy niskich domów na skarpie da się wejść od góry
-  (`src/physics/collision.ts`); zdjęcia pod `P` nie mają podpisu OpenStreetMap; błąd `AudioContext`
+  roweru (`src/main.ts`, `dismount`); zdjęcia pod `P` nie mają podpisu OpenStreetMap; błąd `AudioContext`
   blokuje start (`src/main.ts`, `begin`).
 
 ## Znane uproszczenia

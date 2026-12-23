@@ -12,7 +12,7 @@ const terrain = new Terrain(city.terrain), world = new CollisionWorld(city, terr
 const walk = (p: Player, a: AutoWalk, limit: number) => { let t = 0; for (; t < limit && a.active; t += 0.05) p.update(0.05, a.steer(p, 0.05)); return t; };
 test('trasa prowadzi od Rynku pod Ścianę Lennona przez osiem historii, do których da się dojść', () => {
   expect(ROUTE.stops.map((s) => s.id)).toEqual(['týn', 'południk', 'krzyże', 'skrzydło', 'orloj', 'wieża-mostowa', 'wieże-malostrańskie', 'lennon']);
-  expect(ROUTE.stops.every((s) => STORIES.includes(s) && !s.menuOnly)).toBe(true);
+  expect(ROUTE.stops.every((s) => STORIES.includes(s))).toBe(true);
 });
 for (const mode of ['walk', 'bike'] as const) test(`spacer dochodzi po kolei do każdego przystanku i sam staje (${mode})`, () => {
   const p = new Player(world, 745, -40), a = new AutoWalk(graph); if (mode === 'bike') p.mount(); let sum = 0;

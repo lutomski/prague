@@ -6,6 +6,7 @@ import type { Terrain } from './terrain.ts';
 import { buildGable, facet, gableFor } from './gables.ts';
 import { SCULPTED } from '../landmarks/details.ts';
 import { BAROQUE, REPLACED, UNROOFED } from '../landmarks/churches.ts';
+import { doorway } from './passages.ts';
 import { PLASTERED, isFront } from '../landmarks/eastSide.ts';
 import type { Materials } from './materials.ts';
 import { MeshBuilder, Tiles } from './builder.ts';
@@ -115,13 +116,19 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
         // Ściana biegnie od lewej do prawej, patrząc z zewnątrz.
         const A = isHole ? p : q, B = isHole ? q : p, k = isHole ? -1 : 1;
         const n = [(k * (q[1] - p[1])) / len, 0, (-k * (q[0] - p[0])) / len];
+        const gate = doorway(b.id, A, B, terrain); if (gate) party.add(i);
         const strip = (layer: number, ya: number, yb: number, bays: number, floors: number, u0 = 0, u1 = 1, v0 = 0) => {
           if (yb - ya < 0.02) return;
           const X = (u: number) => A[0] + (B[0] - A[0]) * u, Z = (u: number) => A[1] + (B[1] - A[1]) * u;
           const bw = (len * (u1 - u0)) / bays, fh = (yb - ya) / floors;
-          T.facade.quad([X(u0), ya, Z(u0)], [X(u1), ya, Z(u1)], [X(u1), yb, Z(u1)], [X(u0), yb, Z(u0)], tint, [0, v0, bays, v0, bays, v0 + floors, 0, v0 + floors], [layer, seed + i * 0.13, bw, fh], n);
+          const put = (a: number, c: number, lo: number, hi: number) => {
+            if (c - a < 1e-3 || hi - lo < 0.02) return; const U = (u: number) => ((u - u0) / (u1 - u0)) * bays, V = (y: number) => v0 + ((y - ya) / (yb - ya)) * floors;
+            T.facade.quad([X(a), lo, Z(a)], [X(c), lo, Z(c)], [X(c), hi, Z(c)], [X(a), hi, Z(a)], tint, [U(a), V(lo), U(c), V(lo), U(c), V(hi), U(a), V(hi)], [layer, seed + i * 0.13, bw, fh], n);
+          };
+          // Przejście przez budynek zostawia w ścianie otwór aż po nadproże.
+          if (!gate || gate.top <= ya) put(u0, u1, ya, yb); else { const a = Math.min(u1, Math.max(u0, gate.u0)), c = Math.min(u1, Math.max(u0, gate.u1)); put(u0, a, ya, yb); put(c, u1, ya, yb); put(a, c, Math.min(yb, gate.top), yb); }
         };
-        if (grounded) strip(gothic ? L.stone : L.blank, y0 - 4, y0, Math.max(1, Math.round(len / 3)), 1.2);
+        if (grounded) { const lo = Math.min(y0 - 4, terrain.heightAt(p[0], p[1]) - 1, terrain.heightAt(q[0], q[1]) - 1); strip(gothic ? L.stone : L.blank, lo, y0, Math.max(1, Math.round(len / 3)), Math.max(1, Math.round((y0 - lo) / 3.4))); }
         const isParty = !isHole && party.has(i);
         if (own && !isHole && isFront(b.id, p, q)) { const c = tint.clone(); tint.copy(skin); strip(own.stone ? L.stone : L.blank, y0, y1, Math.max(1, Math.round(len / 3)), Math.max(1, Math.round(H / 3.4))); tint.copy(c); return; }
         if (gothic) {
