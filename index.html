@@ -2,7 +2,7 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Spokojny spacer albo przejażdżka rowerem po centrum Pragi w 3D, zbudowanym z danych mapowych." />
     <title>Praga: spokojny spacer w 3D</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23b3171d'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cpath d='M16 16V7M16 16l5 4' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
@@ -13,6 +13,8 @@
     <div class="hud off" id="hud">
       <div class="place" id="place" aria-live="polite"><b></b><span></span></div>
       <div class="prompt" id="prompt" hidden></div>
+      <div class="stick" id="stick" aria-hidden="true" hidden><i></i></div>
+      <button class="open plate white" id="open" type="button">Mapa i ustawienia</button>
       <div class="tale" id="tale"></div>
       <div class="sr" id="voice" aria-live="polite"></div>
       <div class="clock" id="clock"></div>

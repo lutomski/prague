@@ -72,3 +72,16 @@ body.night { --enamel: #dde5ee; }
 @media (max-width: 700px) { .map { width: 120px; height: 120px; } .clock { right: 50px; bottom: 166px; } .place b { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
 .lost { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; background: rgba(12, 16, 22, 0.55); } .lost .blue { padding: 15px 28px; font: 600 22px/30px var(--signs); }
+
+/* Dotyk: podpowiedzi są przyciskami, a rogi pod kciukami zostają wolne. */
+canvas#view { touch-action: none; } .open { display: none; }
+.stick { position: absolute; left: 0; top: 0; } .stick::before { content: ''; position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .7); border-radius: 50%; background: rgba(12, 16, 22, .18); } .stick i { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; background: var(--enamel); box-shadow: var(--contact); }
+.touch { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .touch kbd { display: none; }
+.touch .prompt { pointer-events: auto; padding: 14px 22px; bottom: calc(24px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); box-sizing: border-box; white-space: normal; text-align: center; } .touch .prompt:has(kbd) { background: var(--blue); color: #fff; }
+.touch .open { display: block; position: absolute; right: calc(12px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); min-height: 44px; padding: 8px 16px; border: 0; pointer-events: auto; font: 600 17px/24px var(--signs); color: var(--ink); }
+.touch .map { width: 96px; height: 96px; right: calc(16px + env(safe-area-inset-right)); top: calc(72px + env(safe-area-inset-top)); bottom: auto; } .touch .clock { right: calc(32px + env(safe-area-inset-right)); top: calc(176px + env(safe-area-inset-top)); bottom: auto; }
+.touch .place { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); bottom: auto; padding: 9px 18px 8px; max-width: calc(100vw - 230px); } .touch .place b { font-size: 18px; line-height: 24px; } .touch .place span { font-size: 12px; }
+.touch .tale { left: calc(12px + env(safe-area-inset-left)); top: calc(84px + env(safe-area-inset-top)); bottom: auto; }
+.touch .strip .keys { display: none; } .touch .prompt { bottom: calc(44px + env(safe-area-inset-bottom)); } .touch .strip { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+/* Telefon trzymany poziomo: liczy się każdy piksel wysokości. */
+@media (max-height: 520px) { .menu { overflow: auto; } .menu .board, .menu .places, .menu .route + .places { max-height: none; overflow: visible; } .start { padding-top: 16px; } .start .sign { padding: 14px 32px; } .start .sign h1 { font-size: 48px; line-height: 52px; } .actions { flex-direction: row; width: auto; } .actions .blue { font-size: 22px; line-height: 28px; } .menu:not([hidden]) > .sign, .menu:not([hidden]) ~ .strip .credits { display: none; } }
