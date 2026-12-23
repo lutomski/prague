@@ -5,7 +5,7 @@ import { dirname } from 'node:path';
 const OUT = new URL('../.cache/assets/', import.meta.url).pathname;
 const UA = { 'User-Agent': 'static-asset-fetch/1.0' };
 export const TEXTURES = ['clay_roof_tiles_03', 'patterned_cobblestone', 'cobblestone_floor_08', 'cobblestone_03', 'large_sandstone_blocks_01', 'sandstone_blocks_08', 'roof_slates_02', 'plastered_wall', 'leafy_grass', 'grey_plaster', 'bark_brown_02'];
-const MODELS = ['street_lamp_01', 'street_lamp_02', 'outdoor_table_chair_set_01', 'gothic_statue', 'modular_street_seating', 'potted_plant_04', 'planter_pot_clay'];
+const MODELS = ['street_lamp_01', 'street_lamp_02', 'outdoor_table_chair_set_01', 'modular_street_seating', 'potted_plant_04', 'planter_pot_clay'];
 /** Z ciężkich drzew bierzemy tylko fotografie gałązek i kory. */
 const TWIGS = ['tree_small_02', 'island_tree_01', 'jacaranda_tree'];
 const HDRI = 'kloofendal_48d_partly_cloudy_puresky';

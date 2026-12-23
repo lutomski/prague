@@ -10,8 +10,10 @@ import type { View } from '../world/parts.ts';
 import { Field, merge, part, tube } from '../world/parts.ts';
 import { bridgeStatues } from '../landmarks/bridges.ts';
 import { PARTS, createBridgeSculptures, footprint, sculptureSites } from '../landmarks/bridgeSculptures.ts';
-import { createBridgeSaints, decodeSaints, saintPosts, saintSites } from '../landmarks/bridgeSaints.ts';
+import { SAINTS, createBridgeSaints, decodeSaints, saintPosts, saintSites } from '../landmarks/bridgeSaints.ts';
 import { COLUMN, createMarianColumn } from '../landmarks/marianColumn.ts';
+import { createMonuments, monumentPosts } from '../landmarks/monuments.ts';
+import type { Monument } from '../landmarks/monuments.ts';
 import type { Lamp } from '../world/lamplight.ts';
 import type { WalkGraph } from './walkGraph.ts';
 import type { Seat } from './people.ts';
@@ -31,13 +33,14 @@ async function sculptures() {
   const s = await new GLTFLoader().loadAsync('./props/statues.glb'); s.scene.updateMatrixWorld(true);
   return Object.fromEntries(PARTS.map((n) => { const o = s.scene.getObjectByName(n) as THREE.Mesh; return [n, o.geometry.clone().applyMatrix4(o.matrixWorld)]; })) as Record<(typeof PARTS)[number], THREE.BufferGeometry>;
 }
+const shapes = async <K extends string>(name: string) => { const q = await fetch(`./props/${name}.bin`); if (!q.ok) throw new Error(`${name}.bin: ${q.status}`); return decodeSaints<K>(await q.arrayBuffer()); };
 const T = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 
 export interface Props { object: THREE.Group; seats: Seat[]; bikes: (ParkedBike & { hide(v: boolean): void })[]; lamps: Lamp[]; glow(k: number): void; update(eye: View): void }
 
 /** Rzeczy stojące na ulicach: latarnie, ławki, ogródki kawiarni, posągi i stojaki z rowerami. */
 export async function createProps(city: CityData, world: CollisionWorld, graph: WalkGraph, mat: Materials, start: P2): Promise<Props> {
-  const [own, saints, lamp, set, statue, bench] = await Promise.all([sculptures(), fetch('./props/saints.bin').then(async (q) => { if (!q.ok) throw new Error(`saints.bin: ${q.status}`); return decodeSaints(await q.arrayBuffer()); }), model('street_lamp_01'), model('outdoor_table_chair_set_01'), model('gothic_statue'), model('modular_street_seating', (n) => /^(arm_rest|back_support|crossbar|legs|seat$|seat_back|suspended_support_01)/.test(n), T(1.16, 0, 0))]);
+  const [own, saints, marks, lamp, set, bench] = await Promise.all([sculptures(), shapes<keyof typeof SAINTS>('saints'), shapes<Monument>('monuments'), model('street_lamp_01'), model('outdoor_table_chair_set_01'), model('modular_street_seating', (n) => /^(arm_rest|back_support|crossbar|legs|seat$|seat_back|suspended_support_01)/.test(n), T(1.16, 0, 0))]);
   const object = new THREE.Group(), r = rng(11), seats: Seat[] = [], fields: Field[] = [], used: P2[] = [];
   const field = (m: Model, range: number, cast = true) => { const f = new Field(m, range, cast); fields.push(f); object.add(f.object); return f; };
   // Rzeczy nie mogą zagradzać przejścia, więc liczy się odległość od osi najbliższej ulicy.
@@ -71,22 +74,12 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   }
   const bulbs = [pane, ...lamp.map((q) => q.m as THREE.MeshStandardMaterial).filter((m) => /glass|bulb/.test(m.name))]; for (const m of bulbs) m.emissive.setRGB(1, 0.58, 0.25);
 
-  const sand = statue.map(({ g, m }) => { const o = m as THREE.MeshStandardMaterial; return { g, m: new THREE.MeshStandardMaterial({ color: '#7f7a72', roughness: 0.95, normalMap: o.normalMap, normalScale: new THREE.Vector2(0.7, 0.7) }) }; });
-  const figures = field(sand, 260);
   // Posągi mostu: każda grupa jest inna.
   const sites = sculptureSites(deck, city, (x, z) => world.groundAt(x, z, -1e9)), sculpted = createBridgeSculptures(own, sites, mat); object.add(sculpted); for (const p of footprint(sites)) world.addPost(p.x, p.z, p.r, p.y);
   const saintAt = saintSites(deck, city, saints), saintly = createBridgeSaints(saints, saintAt, mat); object.add(saintly.object); for (const p of saintPosts(saintAt)) world.addPost(p.x, p.z, p.r, p.y);
-  // Ujemna skala odwraca trójkąty, więc rysujemy obie strony.
-  for (const f of sand) f.m.side = THREE.DoubleSide;
-  const gold = statue.map(({ g }) => ({ g, m: new THREE.MeshStandardMaterial({ color: '#e0ae48', metalness: 0.9, roughness: 0.32 }) }));
-  const cy = world.groundAt(COLUMN.x, COLUMN.z, -1e9), turn = COLUMN.yaw; object.add(createMarianColumn(mat, cy)); world.addPost(COLUMN.x, COLUMN.z, 3); used.push([COLUMN.x, COLUMN.z]);
-  field(gold, 400).add(COLUMN.x, cy + COLUMN.top, COLUMN.z, 1.2, 1.15);
-  for (const a of [-1.55, 1.55]) for (const b of [-1.55, 1.55]) figures.add(COLUMN.x + a * Math.cos(turn) + b * Math.sin(turn), cy + 2.39, COLUMN.z - a * Math.sin(turn) + b * Math.cos(turn), Math.atan2(a, b) + turn, [a * b > 0 ? 0.75 : -0.75, 0.8, 0.75]);
-  // Pomnik Jana Husa: ciemny brąz na szerokim kamiennym cokole.
-  const hx = 752, hz = -88, hy = world.groundAt(hx, hz, -1e9), bronze = field(statue.map(({ g }) => ({ g, m: new THREE.MeshStandardMaterial({ color: '#4d5a4c', metalness: 0.55, roughness: 0.55 }) })), 300);
-  const hus = new THREE.Mesh(merge([part(new THREE.CylinderGeometry(7.6, 7.8, 0.45, 48), '#a49c8e', { p: [0, 0.2, 0], s: [1, 1, 0.72] }), part(new THREE.CylinderGeometry(6.4, 6.7, 0.5, 48), '#aea698', { p: [0, 0.65, 0], s: [1, 1, 0.68] }), part(new THREE.CylinderGeometry(3.4, 4.4, 1.3, 32), '#938b7d', { p: [0, 1.5, 0], s: [1, 1, 0.6] })]), mat.stone);
-  hus.position.set(hx, hy, hz); hus.castShadow = hus.receiveShadow = true; object.add(hus); world.addPost(hx, hz, 6.2); used.push([hx, hz]);
-  bronze.add(hx, hy + 2.1, hz, 2.7, [1.9, 2.5, 1.9]); for (const [a, b, q, s] of [[-2.3, 0.3, 2.2, 1.3], [2.4, 0.2, 3.3, 1.35], [-1.3, 1.1, 2.6, 1.05], [1.4, -1, 0.4, 1.2], [-3.2, -0.5, 1.2, 1]]) bronze.add(hx + a, hy + 1.6, hz + b, q, [s, s, a > 0 ? s : -s]);
+  // Pomniki na placach: Hus, Karol IV i Kolumna Mariacka.
+  const low = (x: number, z: number) => world.groundAt(x, z, -1e9), squares = createMonuments(marks, mat, low); object.add(createMarianColumn(mat, low(COLUMN.x, COLUMN.z)), squares.object);
+  for (const p of monumentPosts()) { world.addPost(p.x, p.z, p.r); used.push([p.x, p.z]); }
 
   // Ławki twarzą do ulicy.
   const benches = field(bench, 110);
@@ -135,7 +128,7 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   };
   rack(start, 6);
   for (const p of city.points) if (p.k === 'bike' && p.x > -1040 && p.x < 945 && p.z > -730 && p.z < 395) rack([p.x, p.z], 4);
-  return { lamps: lights, glow(k) { flame.emissiveIntensity = k * 6; candle.object.visible = k > 0.01; for (const m of bulbs) m.emissiveIntensity = k * (m === pane ? 3.2 : /bulb/.test(m.name) ? 9 : 2.2); }, object, seats, bikes, update(eye) { for (const f of fields) f.update(eye); saintly.update(eye.x, eye.z); for (const g of sculpted.children) g.visible = Math.hypot(g.position.x - eye.x, g.position.z - eye.z) < 420; } };
+  return { lamps: lights, glow(k) { flame.emissiveIntensity = k * 6; candle.object.visible = k > 0.01; for (const m of bulbs) m.emissiveIntensity = k * (m === pane ? 3.2 : /bulb/.test(m.name) ? 9 : 2.2); }, object, seats, bikes, update(eye) { for (const f of fields) f.update(eye); saintly.update(eye.x, eye.z); squares.update(eye.x, eye.z); for (const g of sculpted.children) g.visible = Math.hypot(g.position.x - eye.x, g.position.z - eye.z) < 420; } };
 }
 /** Krzesła w zestawie, w układzie stolika; ustalane na podstawie modelu. */
 const chairs: Seat[] = [{ x: 0.04, y: 0, z: 0.57, yaw: Math.PI + 0.24 }, { x: -0.06, y: 0, z: -0.5, yaw: 0.27 }];

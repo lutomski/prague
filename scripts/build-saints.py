@@ -1,6 +1,6 @@
 """Blender: pozostałe 28 posągów i grup mostu Karola, każda według zdjęć prawdziwej.
 Układ grupy: x w prawo patrzącego z jezdni, y od nawierzchni w górę, z do patrzącego.
-Uruchomienie: blender -b --factory-startup -P scripts/build-saints.py -- [--only a,b] [--part i/n] [--preview katalog]
+Ostatnie cztery to pomniki na placach. Uruchomienie: blender -b --factory-startup -P scripts/build-saints.py -- [--only a,b] [--part i/n] [--preview katalog]
 Bez --preview zapisuje części do .cache/saints; `scripts/pack-saints.ts` składa z nich public/props/saints.bin."""
 import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -90,8 +90,8 @@ def saint(name, tris=5200, robe='habit', mantle=None, L=None, R=None, tilt=0.1, 
             if a: arm(c, q, **a)
         if mantle == 'cape':  # Mucet i kaptur zakonnika.
             c.add(c.cloth([(1.08, 0, 0, 0.35, 0.2, 0.03), (1.25, 0, -0.005, 0.325, 0.19, 0.02), (1.4, 0, -0.012, 0.275, 0.165, 0.008), (1.49, 0, -0.01, 0.18, 0.13, 0.003), (1.55, 0, 0, 0.09, 0.085, 0)], [(6, 0.5), (11, 0.4)], seed + 7, 0.8), 0.014); c.add(c.ball((0, 1.47, -0.1), (0.13, 0.09, 0.085)), 0.03)
-        if mantle in ('cope', 'cloak', 'drape'):
-            m = fold(c, [(0.08 + drop, 0, -0.03, 0.35, 0.27, 0.06), (0.6 + drop * 0.5, 0, -0.02, 0.32, 0.23, 0.045), (1.05, 0, -0.012, 0.3, 0.195, 0.02), (1.38, 0, -0.012, 0.25, 0.16, 0.008), (1.5, 0, -0.01, 0.12, 0.1, 0)], seed + 3); gap = {'cope': np.interp(c.y, [0, 1.1, 1.42], [0.24, 0.17, 0.02]) - np.abs(c.x), 'cloak': np.where(c.y > 1.36, 0.05 - np.abs(c.x), 9.0), 'drape': 0.72 - (c.y + 0.5 * knee * c.x)}[mantle]
+        if mantle in ('cope', 'cloak', 'drape', 'wrap'):
+            m = fold(c, [(0.08 + drop, 0, -0.03, 0.35, 0.27, 0.06), (0.6 + drop * 0.5, 0, -0.02, 0.32, 0.23, 0.045), (1.05, 0, -0.012, 0.3, 0.195, 0.02), (1.38, 0, -0.012, 0.25, 0.16, 0.008), (1.5, 0, -0.01, 0.12, 0.1, 0)], seed + 3); gap = {'cope': np.interp(c.y, [0, 1.1, 1.42], [0.24, 0.17, 0.02]) - np.abs(c.x), 'cloak': np.where(c.y > 1.36, 0.05 - np.abs(c.x), 9.0), 'drape': 0.72 - (c.y + 0.5 * knee * c.x), 'wrap': np.full_like(c.y, -9)}[mantle]
             c.add(np.where(c.z > -0.01, np.maximum(m, gap), m), 0.012)
             if mantle == 'cope': c.add(c.box((0, 1.4, 0.14), (0.05, 0.028, 0.02), r=0.008), 0.006)
         if wing: [wings(c, q, **wing) for q in (-1, 1)]
@@ -386,6 +386,42 @@ def pieta(g):
         bpy.context.view_layer.objects.active = q; [s.select_set(False) for s in bpy.context.selected_objects]; q.select_set(True); bpy.ops.object.convert(target='MESH'); q = bpy.context.view_layer.objects.active; W = q.matrix_basis; g.gold.put([(p.x, p.z, -p.y) for p in (W @ v.co for v in q.data.vertices)], [list(p.vertices) for p in q.data.polygons]); bpy.data.objects.remove(q)
     g.gold.box((0.02, y - 0.1, 0.72), (0.05, 0.08, 0.05)); g.bar(V(0.02, y + 0.3, 0.72), V(0.02, y - 0.02, 0.72), 0.01)
 
+# --- Pomniki na placach ----------------------------------------------------
+@group
+def hus(g):
+    # Niski, szeroki kamienny cokół o falującym obrysie, na nim jedna brązowa fala z figurami.
+    g.tier(0, 0, [(0, 7.9, 5.4), (0.32, 7.9, 5.4), (0.32, 7.2, 4.8), (0.62, 7.2, 4.8), (0.62, 5.7, 3.5), (0.9, 5.5, 3.35), (2.0, 5.2, 3.1), (2.15, 5.0, 2.95)], 44)
+    for x, y, z, w, h, d, sd, t in ((-1.2, 1.95, 0, 2.4, 0.75, 1.7, 3, 0.62), (2.3, 1.95, -0.1, 2.3, 1.35, 1.75, 5, 0.6), (-3.4, 1.95, 0, 1.5, 0.75, 1.5, 7, 0.7)): g.put(rock('r', w, h, d, sd, True, top=t, tris=3400, h=0.06), x, y, z)
+    g.put(saint('hus', 12000, 'habit', 'wrap', L=A((-0.29, 1.13, 0.04), (-0.08, 1.1, 0.12), (1, 0, 0)), R=A((0.29, 1.13, 0.04), (0.08, 1.1, 0.12), (-1, 0, 0)), tilt=-0.06, turn=0.35, beard=True, hairs='short', seed=3, sway=0.03, extra=lambda c: c.add(fold(c, [(-0.02, 0.03, -0.06, 0.46, 0.4, 0.06), (0.35, 0.02, -0.03, 0.36, 0.29, 0.05), (0.8, 0, -0.02, 0.31, 0.23, 0.035)], 6), 0.05)), -1.35, 2.35, 0.35, 0.15, 2.5)
+    # Husyci z pawężą po prawej.
+    for x, z, t, s, rb, mt, cap, hr, dr, sd in ((1.9, 0.2, -0.3, 1.8, 'armor', 'cloak', 'cap', 'long', 0, 4), (2.7, 0.55, 0.3, 1.75, 'tunic', 'cloak', None, 'long', 0, 6), (3.3, -0.35, 0.5, 1.7, 'armor', None, 'cap', 'short', 0, 8), (1.3, -0.7, -0.4, 1.7, 'tunic', 'drape', None, 'curls', 0, 10), (3.9, 0.7, 0.9, 1.6, 'tunic', None, None, 'short', 0.42, 12), (2.2, -1.2, 2.8, 1.65, 'habit', 'cloak', None, 'hood', 0, 5)): g.put(saint('w', 5600, rb, mt, L=HOLD_L if sd % 4 else CHEST_L, R=OUT_R if sd == 12 else CHEST_R, tilt=0.18, turn=0.2, beard=True, hairs=hr, cap=cap, drop=dr, seed=sd), x, 2.75, z, t, s)
+    c = Clay((-0.8, -1.2, -0.2), (0.8, 1.2, 0.25), 0.022); c.add(c.box((0, 0, 0), (0.62, 1.05, 0.05), r=0.05)); c.add(c.limb((0, -1, 0.05), (0, 1, 0.05), 0.12, 0.12), 0.1); g.put(cast(c, 's', 1600), 1.75, 3.7, 0.95, -0.15, 1.05, tip=-0.22)
+    # Wygnańcy po lewej i matka z dziećmi z tyłu.
+    for x, z, t, s, hr, sd, bd in ((-3.0, 0.5, 0.7, 1.7, 'hood', 3, False), (-3.9, 0.1, -0.5, 1.6, 'long', 6, True), (-4.1, 0.9, 0.2, 1.45, 'veil', 9, False), (-3.2, -0.9, 2.6, 1.6, 'veil', 11, False)): g.put(saint('e', 4800, 'woman', 'drape', L=CHEST_L, R=CHEST_R, tilt=0.55, turn=0.3, beard=bd, hairs=hr, drop=0.42, seed=sd), x, 2.25, z, t, s)
+    g.put(saint('m', 5600, 'woman', 'drape', L=HOLD_L, R=HOLD_R, tilt=0.35, hairs='veil', drop=0.2, seed=8, extra=lambda c: child(c, (0.05, 1.12, 0.3), 0.42)), -0.6, 2.4, -1.2, math.pi, 1.75); [g.put(putto('p', seed=4 + q, wing=False), -0.6 + 0.85 * q, 2.4, -1.45, math.pi + 0.3 * q, 1.35) for q in (-1, 1)]
+@group
+def karel(g):
+    g.tier(0, 0, [(0, 2.5, 2.5), (0.3, 2.5, 2.5), (0.3, 2.1, 2.1), (0.6, 2.1, 2.1)], 32); g.tier(0, 0, [(0.6, 1.55, 1.55), (1.0, 1.55, 1.55), (1.1, 1.4, 1.4), (1.25, 1.4, 1.4)]); g.tier(0, 0, [(1.25, 0.85, 0.85), (4.0, 0.85, 0.85), (4.15, 1.12, 1.12), (4.35, 1.15, 1.15), (4.4, 0.92, 0.92), (5.1, 0.88, 0.88), (5.2, 1.0, 1.0), (5.35, 1.02, 1.02), (5.4, 0.9, 0.9)])
+    # Cztery wydziały uniwersytetu na tronach w ostrołukowych wnękach, na narożnikach doradcy cesarza pod pinaklami.
+    seat = [saint('f', 4600, 'woman', 'drape', L=HOLD_L if k % 2 else CHEST_L, R=CHEST_R if k % 2 else HOLD_R, tilt=0.15, turn=0.15, hairs='veil' if k % 2 else 'long', cap='crown' if k == 0 else None, drop=0.36, seed=4 + k, extra=(lambda c: book(c, (0, 1.02, 0.33), (0, 1, 0.8), (0, 0.8, 1))) if k != 2 else None) for k in range(4)]
+    side = [saint('d', 4600, 'habit' if k % 2 else 'armor', 'cape' if k % 2 else 'cloak', L=CHEST_L, R=DOWN_R, tilt=0.1, turn=0.1, beard=k > 1, hairs='long', cap=('cap', 'beret', None, 'mitre')[k], seed=7 + k) for k in range(4)]
+    for k in range(4):
+        a = k * math.pi / 2; s, c = math.sin(a), math.cos(a); P = lambda u, y, d: V(u * c + d * s, y, -u * s + d * c); p = P(0, 1.25, 1.02); g.put(seat[k], *p, a, 1.12); F = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+        for q in (-1, 1): g.base.tube([P(0.68 * q, 1.25, 0.98), P(0.68 * q, 3.2, 0.98)], 0.06, 7); g.base.tube([P(0.68 * q * math.cos(t), 3.2 + 0.85 * math.sin(t) ** 0.8 if t else 3.2, 0.98) for t in np.linspace(0, 1.57, 9)], 0.05, 6)
+        for t in range(3): g.base.tube([P(0.34 * (t - 1) + 0.13 * math.cos(z), 3.72 - 0.12 * abs(t - 1) + 0.13 * math.sin(z), 0.99) for z in np.linspace(0, 6.283, 13)[:-1]], 0.022, 5, True)
+        e = P(1.0, 0, 1.0); g.tier(e[0], e[2], [(1.25, 0.24, 0.24), (1.95, 0.2, 0.2), (2.05, 0.3, 0.3), (2.12, 0.3, 0.3)], 8); g.put(side[k], e[0], 2.12, e[2], a + math.pi / 4, 0.92); g.tier(e[0], e[2], [(3.95, 0.3, 0.3), (4.1, 0.32, 0.32), (4.3, 0.18, 0.18), (5.0, 0.03, 0.03), (5.05, 0.07, 0.07), (5.12, 0.02, 0.02)], 8); g.base.tube([P(0.86, 2.1, 0.86), P(0.86, 4.0, 0.86)], 0.05, 6)
+    g.base.box((0, 4.75, 0.9), (0.62, 0.22, 0.02)); [g.gold.box((0, 4.68 + 0.13 * i, 0.93), (0.48 - 0.12 * i, 0.03, 0.006)) for i in range(2)]
+    T = g.put(saint('k', 12000, 'habit', 'cope', L=A((-0.36, 1.2, 0.08), (-0.5, 1.12, 0.3), (-0.7, 0, 0.7), (0, 1, 0), 0.7), R=A((0.35, 1.13, 0.04), (0.28, 0.98, 0.25), (-0.4, -0.2, 0.8)), tilt=0.12, turn=-0.12, beard=True, long_beard=0.05, hairs='long', cap='crown', seed=10, extra=lambda c: (c.add(c.limb((-0.62, 1.2, 0.36), (-0.5, 0.98, 0.42), 0.035, 0.035), 0.004), c.add(c.box((-0.52, 0.86, 0.44), (0.09, 0.12, 0.012), frame((0.2, 1, 0), (0, 0.1, 1)), 0.005), 0.004), c.add(c.ball((-0.48, 0.7, 0.45), (0.05, 0.05, 0.015)), 0.006))), 0, 5.4, 0, 0, 2.15); g.base.tube([T((0.31, 1.05, 0.33)), T((0.36, 0.12, 0.25))], 0.05, 6); g.base.tube([T((0.22, 1.02, 0.34)), T((0.42, 1.0, 0.3))], 0.04, 6)
+@group
+def maria(g):
+    c = Clay((-0.5, -0.05, -0.45), (0.5, 0.3, 0.5), 0.0125); c.add(c.ball((0, 0, 0), (0.36, 0.24, 0.32))); [c.add(c.limb((0.3 * math.sin(a), 0.14 + 0.03 * i, 0.3 * math.cos(a)), (0.3 * math.sin(a + 0.6), 0.17 + 0.03 * i, 0.3 * math.cos(a + 0.6)), 0.05, 0.05), 0.02) for i, a in enumerate(np.linspace(-1.5, 1.6, 6))]; g.put(cast(c, 's', 1600))
+    T = g.put(saint('m', 12000, 'woman', 'drape', L=A((-0.3, 1.16, 0.08), (-0.05, 1.27, 0.25), (0.35, 1, 0), (1, 0, 0.2), 0.1), R=A((0.3, 1.16, 0.08), (0.05, 1.27, 0.25), (-0.35, 1, 0), (-1, 0, 0.2), 0.1), tilt=0.06, turn=-0.15, hairs='long', seed=6), 0, 0.2); g.halo(T, (0, 1.72, -0.12), 0.27, 12)
+    g.base.box((0, 0.02, 0), (0.36, 0.04, 0.34))
+@group
+def andel(g):
+    c = Clay((-0.75, -0.05, -0.4), (0.75, 0.6, 0.5), 0.014); c.add(c.limb((-0.4, 0.18, 0.05), (0.2, 0.2, 0.05), 0.15, 0.13)); c.add(c.ball((0.42, 0.3, 0.14), 0.13), 0.04); [c.add(c.limb((x, 0.18, 0.08), (x + 0.12, 0.05, 0.34), 0.05, 0.035), 0.03) for x in (-0.5, -0.1, 0.15)]; [c.add(c.limb((0.42, 0.38, 0.12), (0.42 + 0.16 * q, 0.5, 0.1), 0.03, 0.012), 0.01) for q in (-1, 1)]; g.put(cast(c, 'd', 2600))
+    T = g.put(saint('a', 7800, 'tunic', 'drape', L=DOWN_L, R=A((0.4, 1.42, 0.02), (0.36, 1.72, 0.06), (0, 1, 0.1), curl=0.9), tilt=0.3, turn=-0.1, hairs='curls', seed=9, wing=dict(up=0.45, out=0.4), lo=(-0.85, -0.03, -0.6)), 0, 0.28, -0.02, 0, 0.95, ); g.base.tube([T((0.36, 1.84, 0.14)), T((-0.05, 2.12, 0.2))], 0.02, 5); g.base.box((0, 0.02, 0), (0.5, 0.04, 0.35))
+
 # --- Zapis ----------------------------------------------------------------
 def tri(f): return [[q[0], q[i], q[i + 1]] for q in f for i in range(1, len(q) - 1)]
 def join(l):
@@ -399,7 +435,7 @@ def show(name, m, path):
         o = solid('s', v, f.tolist(), col[0] == 0.2); o.data.materials.append(q); made.append(o)
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.5, 0.62, 0.8, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.8
     s = bpy.data.lights.new('s', 'SUN'); s.energy = 5; s.angle = 0.03; so = bpy.data.objects.new('s', s); so.rotation_euler = (0.85, 0.2, -0.75); cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); made += [so, cam]; [bpy.context.collection.objects.link(o) for o in (so, cam)]
-    top = max(v[:, 1].max() for v, _ in m if len(v)); cam.data.lens = 50; cam.location = (0, -9.2, 1.7); cam.rotation_euler = (math.pi / 2 + 0.2, 0, 0); cam.data.sensor_fit = 'VERTICAL'; cam.data.sensor_height = 34; sc.camera = cam; bpy.ops.render.render(write_still=True); [bpy.data.objects.remove(o) for o in made]
+    top = max(v[:, 1].max() for v, _ in m if len(v)); cam.data.lens = 50; D = float(opt('--dist', '9.2')); cam.location = (0, -D, D * 0.185); cam.rotation_euler = (math.pi / 2 + 0.2, 0, 0); cam.data.sensor_fit = 'VERTICAL'; cam.data.sensor_height = 34; sc.camera = cam; bpy.ops.render.render(write_still=True); [bpy.data.objects.remove(o) for o in made]
 
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); i, n = map(int, opt('--part', '0/1').split('/')); names = opt('--only').split(',') if opt('--only') else list(G)[i::n]; out = opt('--preview'); dst = ROOT + '/.cache/saints'; os.makedirs(out or dst, exist_ok=True)
