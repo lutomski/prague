@@ -19,3 +19,8 @@ test('rower słychać tylko podczas jazdy, a tramwaj tylko z bliska', () => {
 });
 test('akordeon przycisza pianino, żeby nie grały na siebie', () => { const near = levels({ ...calm, busker: 5 }); expect(near.accordion).toBeGreaterThan(0.3); expect(near.piano).toBeLessThan(levels(calm).piano * 0.2); expect(levels(calm).accordion).toBe(0); });
 test('dwa kolejne kroki nigdy nie są tym samym nagraniem', () => { let last = -1; const seen = new Set<number>(); for (let i = 0; i < 200; i++) { const v = variant(10, last, (i * 0.618) % 1); expect(v).not.toBe(last); expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(10); last = v; seen.add(v); } expect(seen.size).toBe(10); });
+test('pod ziemią słychać metro, a nie ulicę', () => {
+  const under = levels({ ...calm, tram: 5, rain: 1, river: 1, metro: { hall: 1, belt: 1, train: 1 } }), street = levels(calm);
+  for (const n of ['river', 'rain', 'tram', 'birds', 'air'] as const) expect(under[n], n).toBe(0);
+  for (const n of ['metro-hall', 'escalator', 'metro-train'] as const) { expect(under[n], n).toBeGreaterThan(0.2); expect(street[n], n).toBe(0); }
+});

@@ -36,12 +36,12 @@ const GRADE = {
 };
 
 export interface Post { render(t: number, dt: number): void; resize(w: number, h: number, ratio: number): void; grade: ShaderPass; dispose(): void }
-export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, ao: boolean, bloom: boolean): Post {
+export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, ao: boolean, bloom: boolean, reach = 2.6): Post {
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: ao ? 0 : 4 }), comp = new EffectComposer(renderer, target);
   let n8: InstanceType<typeof N8AOPass> | null = null;
   if (ao) {
     n8 = new N8AOPass(scene, cam, 1, 1);
-    Object.assign(n8.configuration, { aoRadius: 2.6, distanceFalloff: 1, intensity: 2.6, gammaCorrection: false, halfRes: true, depthAwareUpsampling: true });
+    Object.assign(n8.configuration, { aoRadius: reach, distanceFalloff: 1, intensity: Math.min(2.6, 1.2 + reach * 0.5), gammaCorrection: false, halfRes: true, depthAwareUpsampling: true });
     n8.setQualityMode('Performance');
     comp.addPass(n8);
   } else comp.addPass(new RenderPass(scene, cam));

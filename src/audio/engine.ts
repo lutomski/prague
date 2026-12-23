@@ -48,6 +48,8 @@ export class Sound {
   chime() { this.play('doors', 0.4); }
   /** Brzęk filiżanki o spodek. */
   cup() { this.play('cup', 0.3, { delay: 0.7 }); }
+  /** Drzwi i zapowiedzi metra, z pogłosem hali. */
+  metro(cue: 'metro-doors' | 'metro-closing' | 'metro-next-malostranska' | 'metro-next-staromestska') { this.play(cue, cue === 'metro-doors' ? 0.4 : 0.34, { wet: 0.22 }); }
   flutter() { this.play('pigeons', 0.4, { rate: 0.94 + Math.random() * 0.12 }); }
 
   update(h: Hear) {
