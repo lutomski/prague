@@ -10,13 +10,16 @@ Kolejka, każdy punkt osobnym PR:
 1. Wirtualny spacer po Pradze. Decyzje i pakiety: `docs/virtual-walk-design.md`, badania: `docs/research/`.
    Zrobione: historie przy miejscach (pakiet 1), ślady w bruku i na murze (pakiet 2),
    trasa „Od Orloja pod Ścianę Lennona” (pakiet 3), pełna godzina pod Orlojem (pakiet 4),
-   wschodnia strona Rynku (pakiet 5), trzy rzeźby mostu (pakiet 6). Dalej po kolei:
-   - pozostałe posągi mostu: 28 miejsc nadal zajmuje jedna powielona figura. `scripts/build-statues.py` ma gotowe
-     głowy, dłonie, szaty i zbroję, więc każda kolejna postać to nowe zestawienie tych części;
+   wschodnia strona Rynku (pakiet 5), trzy rzeźby mostu (pakiet 6),
+   wszystkie pozostałe posągi mostu. Dalej po kolei:
    - św. Salwator, kopuła św. Mikołaja, Karol IV, pomnik Husa, Złota Brama, kielich na fasadzie Týna.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
 ## Nie blokuje
+
+- **Posągi mostu** (`scripts/build-saints.py`, `scripts/clay.py`, `src/landmarks/bridgeSaints.ts`): 28 grup skomponowanych
+  według zdjęć, ale pozy, twarze i atrybuty są uproszczone, a napisów i płaskorzeźb na cokołach nie ma. Po zmianie:
+  Blender (`-- --part 0/5` do `4/5` równolegle), potem `node scripts/pack-saints.ts`. Podgląd: `--only ivo --preview katalog`.
 
 - **Akordeonista** (`src/life/accordion.ts`, poza `play` w `scripts/build-people.py`): wymiary instrumentu są w obu
   plikach i muszą się zgadzać, pilnuje tego `tests/accordion.test.ts`. Palce nie idą za melodią.
@@ -67,8 +70,6 @@ Kolejka, każdy punkt osobnym PR:
   komputer, więc wartości są zaniżone. Powtórzyć na spokojnej maszynie. Pliki: `src/main.ts`
   (`QUALITY`, automatyczna rozdzielczość), `src/world/buildings.ts` (przebieg głębi),
   `src/world/vegetation.ts` (zasięg szczegółowych drzew).
-- **Posągi na moście Karola.** Miejsca i liczba grup są z mapy, ale figura to jeden skan powielony
-  z różną skalą. Prawdziwe grupy wymagają osobnych modeli. Plik: `src/life/props.ts`.
 
 - **Dojście na Hradczany.** Trasa z Rynku dochodzi już do (-697, -386), tuż za skrzydłem pałacu. Na dziedziniec
   brakuje jednego przejścia: Byczych schodów (Býčí schodiště), ok. 13 m przez budynek. Do tego czasu wchodzi się
