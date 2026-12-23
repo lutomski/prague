@@ -36,6 +36,6 @@ test('okna świecą wieczorem, a w środku nocy tylko nieliczne', () => {
 test('zegar płynie przez północ, a wybrana pora przychodzi płynnie i dokładnie', () => {
   const c = new Clock(23.99, true); c.step(60); expect(c.hour).toBeGreaterThan(0); expect(c.hour).toBeLessThan(2);
   c.flowing = false; const h = c.hour; c.step(10); expect(c.hour).toBe(h);
-  c.to(0.5); let big = 0; for (let i = 0; i < 400; i++) { const w = c.hour; c.step(1 / 60); big = Math.max(big, (c.hour - w + 24) % 24); } expect(c.hour).toBe(0.5); expect(big).toBeLessThan(0.3);
+  c.to(0.5); let big = 0; for (let i = 0; i < 400; i++) { const w = c.hour; c.step(1 / 60); big = Math.max(big, Math.abs(((c.hour - w + 36) % 24) - 12)); } expect(c.hour).toBe(0.5); expect(big).toBeLessThan(0.3);
   c.flowing = true; c.to(13); c.step(0.5); expect(c.sweeping).toBe(true); for (let i = 0; i < 600; i++) c.step(1 / 60); expect(c.hour).toBeGreaterThan(13); expect(c.hour).toBeLessThan(13.3);
 });

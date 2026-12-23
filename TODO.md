@@ -7,10 +7,7 @@ się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 
 Kolejka, każdy punkt osobnym PR:
 
-1. Menu i ekran startowy od nowa, na samym końcu: trzech niezależnych ekspertów UX proponuje, potem
-   jeden spójny projekt. Ma być estetyczne i nie wyglądać jak szablon wygenerowany przez AI
-   (`index.html`, `src/ui/style.css`, `fillMenu` w `src/main.ts`).
-2. Wirtualny spacer po Pradze jako całość, po wszystkich punktach wyżej. Dwa zespoły ekspertów:
+1. Wirtualny spacer po Pradze jako całość, po wszystkich punktach wyżej. Dwa zespoły ekspertów:
    - znawcy Pragi: co warto zobaczyć i pokazać, jakie historie i ciekawostki, co jest błędnie odwzorowane;
    - zespół produktowy (UX, grafika, produkt): wybiera, projektuje i ustala kolejność, konsultuje się
      ze znawcami Pragi.
@@ -18,6 +15,10 @@ Kolejka, każdy punkt osobnym PR:
    Fakty o miejscach sprawdzać w źródłach. Wynik: spisany projekt w `docs/`, potem osobne PR.
 
 ## Nie blokuje
+
+- **Menu** (`src/ui/menu.ts`, `src/ui/smalt.css`, projekt w `docs/menu-design.md`): pod mapą jest wolne miejsce na
+  historie miejsc. `Esc` nie zawsze może przejąć kursor (ograniczenie przeglądarki), dlatego mysz rozgląda się
+  także bez przejęcia; kliknięcie w widok przejmuje kursor na stałe.
 
 - **Ludzie** (`scripts/build-people.py`, `src/life/habits.ts`, `src/life/people.ts`, `src/life/crowd.ts`):
   39 postaci z osobnym chodem i gestami. W śniegu zostaje 24 ciepło ubranych (`light` w `people.json`), ale

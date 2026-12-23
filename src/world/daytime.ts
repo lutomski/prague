@@ -63,7 +63,9 @@ export class Clock {
   hour: number; flowing: boolean; private from = 0; private far = 0; private k = 1; private goal = 0;
   constructor(hour: number, flowing: boolean) { this.hour = hour; this.flowing = flowing; }
   get sweeping(): boolean { return this.k < 1; }
-  to(h: number) { this.from = this.hour; this.goal = h; this.far = wrap(h - this.hour); this.k = this.far ? 0 : 1; }
+  to(h: number) { this.from = this.hour; this.goal = h; this.far = wrap(h - this.hour + 12) - 12; this.k = this.far ? 0 : 1; }
+  /** Od razu, bez przewijania: przeciąganie suwaka. */
+  set(h: number) { this.hour = wrap(h); this.k = 1; }
   step(dt: number) {
     if (this.k < 1) { this.k = Math.min(1, this.k + dt / SWEEP); this.hour = this.k < 1 ? wrap(this.from + this.far * this.k * this.k * (3 - 2 * this.k)) : this.goal; }
     else if (this.flowing) this.hour = wrap(this.hour + (dt * 24) / DAY_SECONDS);
