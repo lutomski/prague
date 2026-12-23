@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LAYERS } from './textures.ts';
+import { SURFACE } from './wetness.ts';
 import type { Surface, TextureSet } from './textures.ts';
 
 export interface Materials {
@@ -51,13 +52,13 @@ function surfaceMat(s: Surface, noise: THREE.Texture, o: SurfaceOptions): THREE.
 export function createMaterials(t: TextureSet, sun: THREE.Vector3): Materials {
   const facade = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   facade.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uAlb: { value: t.facadeAlbedo }, uDat: { value: t.facadeData }, uNoise: { value: t.noise }, uRect: { value: t.facadeRects }, uArch: { value: t.facadeArch }, uSun: { value: sun }, pA: { value: t.plaster.map }, pD: { value: t.plaster.data }, gA: { value: t.grime.map }, stA: { value: t.stone.map }, stD: { value: t.stone.data }, asA: { value: t.ashlar.map }, asD: { value: t.ashlar.data } });
+    sh.uniforms.uLit = SURFACE.uLit; Object.assign(sh.uniforms, { uAlb: { value: t.facadeAlbedo }, uDat: { value: t.facadeData }, uNoise: { value: t.noise }, uRect: { value: t.facadeRects }, uArch: { value: t.facadeArch }, uSun: { value: sun }, pA: { value: t.plaster.map }, pD: { value: t.plaster.data }, gA: { value: t.grime.map }, stA: { value: t.stone.map }, stD: { value: t.stone.data }, asA: { value: t.ashlar.map }, asD: { value: t.ashlar.data } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aInfo; varying vec2 vF; flat varying vec4 vInfo; varying vec3 vWp; varying vec3 vWn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = uv; vInfo = aInfo; vWn = normal;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
       varying vec2 vF; flat varying vec4 vInfo; varying vec3 vWp; varying vec3 vWn;
-      uniform highp sampler2DArray uAlb, uDat; uniform sampler2D uNoise, pA, pD, gA, stA, stD, asA, asD; uniform vec4 uRect[${LAYERS}]; uniform float uArch[${LAYERS}]; uniform vec3 uSun;
+      uniform highp sampler2DArray uAlb, uDat; uniform sampler2D uNoise, pA, pD, gA, stA, stD, asA, asD; uniform vec4 uRect[${LAYERS}]; uniform float uArch[${LAYERS}]; uniform vec3 uSun; uniform float uLit;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float inHole(vec2 f, vec4 r, float arch) {
         if (f.x < r.x || f.x > r.z || f.y < r.y) return 0.0;
@@ -116,6 +117,12 @@ export function createMaterials(t: TextureSet, sun: THREE.Vector3): Materials {
           vec3 inside = mix(vec3(0.02, 0.022, 0.025), vec3(0.36, 0.34, 0.3) * fold, cur * 0.85);
           if (li >= 7 && li <= 9) inside = mix(vec3(0.05, 0.04, 0.03), vec3(0.42, 0.27, 0.13), (0.25 + 0.75 * h21(floor(q * vec2(16.0, 12.0)) + cell)) * smoothstep(0.55, 0.05, f.y));
           base = mix(base, inside + 0.05, glass);
+          if (uLit > 0.001) {
+            // Każde okno ma własną godzinę gaszenia światła i własną żarówkę; witryny świecą dłużej.
+            bool shop = li >= 7 && li <= 9; float own = h21(cell * 1.7 + vInfo.y * 53.3), on = smoothstep(0.0, 0.03, (shop ? min(1.0, uLit * 1.7) : uLit) - own);
+            vec3 bulb = mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.62, 0.3), k);
+            totalEmissiveRadiance += glass * on * bulb * (inside + (shop ? 0.10 : 0.16)) * (shop ? 2.6 : 1.3 + 1.5 * h) * (1.0 - 0.25 * side);
+          }
         }
         diffuseColor.rgb = base * (1.0 - 0.55 * sunk);
         // Wilgoć i kurz przy chodniku.

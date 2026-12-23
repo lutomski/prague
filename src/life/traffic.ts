@@ -8,7 +8,10 @@ import { merge, part, tube } from '../world/parts.ts';
 
 const paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
 const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
-const glass = new THREE.MeshStandardMaterial({ color: '#141a1e', roughness: 0.04, metalness: 0.35 });
+const glass = new THREE.MeshStandardMaterial({ color: '#141a1e', roughness: 0.04, metalness: 0.35, emissive: '#ffcf95', emissiveIntensity: 0 });
+/** Oświetlone wnętrza tramwajów i ich reflektory. */
+const beam = new THREE.MeshStandardMaterial({ color: '#fff6d8', emissive: '#ffe2b0', emissiveIntensity: 0 });
+export const tramLights = (k: number) => { glass.emissiveIntensity = k * 0.42; beam.emissiveIntensity = k * 7; };
 const B = (w: number, h: number, d: number, r = 0) => (r ? new RoundedBoxGeometry(w, h, d, 4, r) : new THREE.BoxGeometry(w, h, d));
 
 /** Wagon w stylu Tatry T3: czerwony dół, kremowa góra; przód w +Z. */
@@ -21,6 +24,7 @@ function tramCar(): THREE.Group {
   l.push(part(B(1.1, 0.28, 0.05), '#111214', { p: [0, 2.78, 6.98] }), part(B(0.5, 0.18, 0.06), '#f2b63c', { p: [0, 2.78, 6.99] }), tube([[-0.7, 3.25, -1], [0, 4.1, 0.3], [0, 4.1, 0.3], [0.7, 3.25, -1]], 0.025, '#3a3b3e'), tube([[0, 4.1, 0.3], [-0.5, 5.0, -0.7]], 0.02, '#3a3b3e'), tube([[0, 4.1, 0.3], [0.5, 5.0, -0.7]], 0.02, '#3a3b3e'), tube([[-0.9, 5.02, -0.7], [0.9, 5.02, -0.7]], 0.03, '#3a3b3e'));
   for (const z of [-4.2, -2.3, 2.3, 4.2]) for (const x of [-0.72, 0.72]) l.push(part(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 20), '#55565a', { p: [x, 0.34, z], r: [0, 0, Math.PI / 2] }));
   const w = new THREE.Mesh(B(2.38, 1.12, L - 0.16, 0.22), glass); w.position.y = 2.14;
+  const h = new THREE.Mesh(merge([-0.75, 0.75].map((x) => part(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 16), '#ffffff', { p: [x, 1.05, 7], r: [Math.PI / 2, 0, 0] }))), beam); g.add(h);
   const b = new THREE.Mesh(merge(l), paint); b.castShadow = w.castShadow = b.receiveShadow = true; g.add(b, w);
   return g;
 }
@@ -51,23 +55,26 @@ function tracks(city: CityData): Track[] {
   return out;
 }
 
-interface Tram { cars: THREE.Group[]; track: Track; s: number; v: number; wait: number; rang: boolean }
+interface Tram { cars: THREE.Group[]; track: Track; s: number; v: number; wait: number; rang: boolean; out: boolean }
 export class Trams {
   readonly object = new THREE.Group(); nearest = Infinity; ring: ((d: number) => void) | null = null;
   private readonly trams: Tram[] = []; private readonly world: CollisionWorld;
   constructor(city: CityData, world: CollisionWorld) {
     this.world = world; const list = tracks(city), proto = tramCar(), r = rng(5);
-    list.slice(0, 6).forEach((track) => { for (let k = 0; k < (track.len > 1200 ? 2 : 1); k++) { const cars = [proto.clone(), proto.clone()]; this.object.add(...cars); this.trams.push({ cars, track, s: track.len * (0.15 + 0.5 * k + r() * 0.2), v: 6, wait: 0, rang: false }); } });
+    list.slice(0, 6).forEach((track) => { for (let k = 0; k < (track.len > 1200 ? 2 : 1); k++) { const cars = [proto.clone(), proto.clone()]; this.object.add(...cars); this.trams.push({ cars, track, s: track.len * (0.15 + 0.5 * k + r() * 0.2), v: 6, wait: 0, rang: false, out: true }); } });
   }
+  /** Jaka część tramwajów kursuje. Zjeżdżają i wracają na końcu trasy, poza widokiem. */
+  service = 1;
   update(dt: number, player: { x: number; z: number; y: number }) {
     dt = Math.min(dt, 0.1); this.nearest = Infinity;
-    for (const t of this.trams) {
+    for (const [i, t] of this.trams.entries()) {
+      if (!t.out) { if ((i + 0.5) / this.trams.length < this.service) { t.out = true; t.s = 31; for (const c of t.cars) c.visible = true; } else continue; }
       // Hamuje przed człowiekiem na torach i dzwoni.
       let stop = false; for (const d of [2, 5, 8, 12]) { const p = t.track.at(Math.min(t.track.len, t.s + d)); if (Math.hypot(p[0] - player.x, p[1] - player.z) < 2.3) stop = true; }
       const p0 = t.track.at(t.s), here = Math.hypot(p0[0] - player.x, p0[1] - player.z); this.nearest = Math.min(this.nearest, here);
       if (stop && !t.rang) { t.rang = true; this.ring?.(here); } if (!stop) t.rang = false;
       t.v += Math.max(-4 * dt, Math.min(0.9 * dt, (stop ? 0 : 8) - t.v)); t.s += t.v * dt;
-      if (t.s > t.track.len) t.s = 31;
+      if (t.s > t.track.len) { t.s = 31; if ((i + 0.5) / this.trams.length >= this.service) { t.out = false; for (const c of t.cars) c.visible = false; continue; } }
       t.cars.forEach((c, i) => {
         const a = t.track.at(Math.max(0, t.s - i * 14.7 - 3.3)), b = t.track.at(Math.max(0, t.s - i * 14.7 - 10.7)), ya = this.world.groundAt(a[0], a[1], 1e9), yb = this.world.groundAt(b[0], b[1], 1e9), L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
         c.position.set((a[0] + b[0]) / 2, (ya + yb) / 2, (a[1] + b[1]) / 2); c.rotation.set(-Math.atan2(ya - yb, L), Math.atan2(a[0] - b[0], a[1] - b[1]), 0, 'YXZ');
@@ -103,13 +110,14 @@ export class River {
     const sg = swan(), m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
     for (let i = 0; i < 22; i++) { const q = new THREE.Mesh(sg, m); q.castShadow = true; q.scale.setScalar(1 + r() * 0.2); const n = i < 15, z0 = n ? -190 + r() * 90 : 100 + r() * 60, u = 0.03 + r() * 0.09; add(q, loop(z0, z0 + 40, u, u + 0.03 + r() * 0.03), r(), 0.12 + r() * 0.15, 0.015); }
   }
-  update(dt: number) {
+  /** Rowery wodne i łódki wracają na noc do przystani, ale nie na oczach gracza. */
+  update(dt: number, boats: boolean, hidden: (x: number, z: number) => boolean) {
     this.t += dt;
-    for (const f of this.list) { const n = f.path.length, a = f.path[Math.floor(f.k * n) % n], b = f.path[(Math.floor(f.k * n) + 1) % n], c = f.path[(Math.floor(f.k * n) + 3) % n], u = (f.k * n) % 1, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.1; f.k = (f.k + (f.v * Math.min(dt, 0.1)) / L / n) % 1; f.o.position.set(a[0] + (b[0] - a[0]) * u, Math.sin(this.t * 0.9 + f.k * 90) * f.bob, a[1] + (b[1] - a[1]) * u); const w = Math.atan2(c[0] - a[0], c[1] - a[1]), y = f.o.rotation.y, d = ((w - y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; f.o.rotation.y = y + d * Math.min(1, dt * 1.2); f.o.rotation.z = Math.sin(this.t * 0.7 + f.k * 50) * f.bob * 0.4; }
+    for (const [i, f] of this.list.entries()) { if (i < 5 && f.o.visible !== boats && hidden(f.o.position.x, f.o.position.z)) f.o.visible = boats; const n = f.path.length, a = f.path[Math.floor(f.k * n) % n], b = f.path[(Math.floor(f.k * n) + 1) % n], c = f.path[(Math.floor(f.k * n) + 3) % n], u = (f.k * n) % 1, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.1; f.k = (f.k + (f.v * Math.min(dt, 0.1)) / L / n) % 1; f.o.position.set(a[0] + (b[0] - a[0]) * u, Math.sin(this.t * 0.9 + f.k * 90) * f.bob, a[1] + (b[1] - a[1]) * u); const w = Math.atan2(c[0] - a[0], c[1] - a[1]), y = f.o.rotation.y, d = ((w - y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; f.o.rotation.y = y + d * Math.min(1, dt * 1.2); f.o.rotation.z = Math.sin(this.t * 0.7 + f.k * 50) * f.bob * 0.4; }
   }
 }
 
-interface Bird { x: number; y: number; z: number; hx: number; hz: number; yaw: number; fly: number; vx: number; vz: number; t: number }
+interface Bird { x: number; y: number; z: number; hx: number; hz: number; yaw: number; fly: number; vx: number; vz: number; t: number; out: boolean }
 /** Gołębie: dziobią bruk, a spłoszone odlatują i siadają kawałek dalej. */
 export class Pigeons {
   readonly object = new THREE.Group(); scared = false; private readonly birds: Bird[] = []; private readonly body: THREE.InstancedMesh; private readonly wing: THREE.InstancedMesh; private readonly r = rng(3); private readonly world: CollisionWorld;
@@ -119,13 +127,14 @@ export class Pigeons {
     const w = merge([part(new THREE.SphereGeometry(0.1, 10, 6), '#969ca6', { p: [0.1, 0, -0.02], s: [1.1, 0.12, 0.75] })]);
     const n = flocks.reduce((s, f) => s + f.n, 0); this.body = new THREE.InstancedMesh(b, matte, n); this.wing = new THREE.InstancedMesh(w, matte, n * 2);
     for (const m of [this.body, this.wing]) { m.frustumCulled = false; m.castShadow = true; this.object.add(m); }
-    for (const f of flocks) for (let i = 0; i < f.n; i++) { const a = this.r() * 6.28, q = Math.sqrt(this.r()) * 6, x = f.at[0] + Math.cos(a) * q, z = f.at[1] + Math.sin(a) * q; this.birds.push({ x, z, y: world.groundAt(x, z, 1e9), hx: f.at[0], hz: f.at[1], yaw: a * 3, fly: 0, vx: 0, vz: 0, t: this.r() * 9 }); }
+    for (const f of flocks) for (let i = 0; i < f.n; i++) { const a = this.r() * 6.28, q = Math.sqrt(this.r()) * 6, x = f.at[0] + Math.cos(a) * q, z = f.at[1] + Math.sin(a) * q; this.birds.push({ x, z, y: world.groundAt(x, z, 1e9), hx: f.at[0], hz: f.at[1], yaw: a * 3, fly: 0, vx: 0, vz: 0, t: this.r() * 9, out: true }); }
   }
-  update(dt: number, p: { x: number; z: number; speed: number }) {
+  update(dt: number, p: { x: number; z: number; speed: number }, awake: boolean, hidden: (x: number, z: number) => boolean) {
     dt = Math.min(dt, 0.1); this.scared = false; const o = new THREE.Object3D(), w = new THREE.Object3D(), r = this.r; o.rotation.order = 'YXZ';
     this.birds.forEach((b, i) => {
+      if (b.out !== awake && hidden(b.x, b.z)) b.out = awake; o.scale.setScalar(b.out ? 1 : 0);
       b.t += dt; const g = this.world.groundAt(b.x, b.z, b.y + 0.5), d = Math.hypot(b.x - p.x, b.z - p.z);
-      if (b.fly <= 0 && d < 1.6 + p.speed * 0.9) { b.fly = 2.6 + r() * 2.4; const a = Math.atan2(b.x - p.x, b.z - p.z) + (r() - 0.5); b.vx = Math.sin(a) * (4 + r() * 2); b.vz = Math.cos(a) * (4 + r() * 2); this.scared = true; }
+      if (b.out && b.fly <= 0 && d < 1.6 + p.speed * 0.9) { b.fly = 2.6 + r() * 2.4; const a = Math.atan2(b.x - p.x, b.z - p.z) + (r() - 0.5); b.vx = Math.sin(a) * (4 + r() * 2); b.vz = Math.cos(a) * (4 + r() * 2); this.scared = true; }
       let pitch = 0, flap = 0;
       if (b.fly > 0) { b.fly -= dt; const back = 0.7 * dt; b.vx += (b.hx - b.x) * back * 0.35; b.vz += (b.hz - b.z) * back * 0.35; const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (this.world.blocked(nx, nz, g)) { b.vx *= -1; b.vz *= -1; } else { b.x = nx; b.z = nz; } const goal = b.fly > 1.1 ? 3.6 + (i % 5) * 0.4 : 0; b.y += (g + goal - b.y) * Math.min(1, dt * 1.9); b.yaw = Math.atan2(b.vx, b.vz); flap = Math.sin(b.t * 34) * 0.95; pitch = -0.25; if (b.fly <= 0 && b.y - g > 0.15) b.fly = 0.05; }
       else { b.y = g; const k = (b.t * 0.45 + i * 0.37) % 1; if (k < 0.3) { const s = 0.22 * dt; b.x += Math.sin(b.yaw) * s; b.z += Math.cos(b.yaw) * s; } else if (k > 0.55) pitch = Math.max(0, Math.sin(b.t * 9)) * 0.75; else if (r() < dt * 1.5) b.yaw = Math.atan2(b.hx - b.x, b.hz - b.z) + (r() - 0.5) * 4; }

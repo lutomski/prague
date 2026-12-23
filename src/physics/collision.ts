@@ -68,10 +68,14 @@ export class CollisionWorld {
   inRiver(x: number, z: number): boolean { return this.river.some((r) => pointInRing(x, z, r.outer) && !r.holes.some((h) => pointInRing(x, z, h))); }
 
   /** Czy punkt leży w bryle budynku, w wodzie albo poza obszarem spaceru. */
+  /** Czy punkt leży wewnątrz budynku. */
+  solid(x: number, z: number, y: number): boolean {
+    for (const b of this.blocks.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if (y > b.y0 && y < b.y1 - 0.4 && pointInRing(x, z, b.ring) && !b.holes.some((h) => pointInRing(x, z, h))) return true;
+    return false;
+  }
   blocked(x: number, z: number, y: number): boolean {
     if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return true;
-    for (const b of this.blocks.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if (y > b.y0 && y < b.y1 - 0.4 && pointInRing(x, z, b.ring) && !b.holes.some((h) => pointInRing(x, z, h))) return true;
-    return !this.deckAt(x, z, y) && this.inRiver(x, z);
+    return this.solid(x, z, y) || !this.deckAt(x, z, y) && this.inRiver(x, z);
   }
 
   move(from: P2, to: P2, y: number, radius: number): P2 {

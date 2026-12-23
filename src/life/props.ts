@@ -10,6 +10,7 @@ import type { View } from '../world/parts.ts';
 import { Field, merge, part, tube } from '../world/parts.ts';
 import { bridgeStatues } from '../landmarks/bridges.ts';
 import { COLUMN, createMarianColumn } from '../landmarks/marianColumn.ts';
+import type { Lamp } from '../world/lamplight.ts';
 import type { WalkGraph } from './walkGraph.ts';
 import type { Seat } from './people.ts';
 import type { ParkedBike } from '../player/controller.ts';
@@ -24,7 +25,7 @@ async function model(name: string, keep: (n: string) => boolean = () => true, mo
 }
 const T = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 
-export interface Props { object: THREE.Group; seats: Seat[]; bikes: (ParkedBike & { hide(v: boolean): void })[]; update(eye: View): void }
+export interface Props { object: THREE.Group; seats: Seat[]; bikes: (ParkedBike & { hide(v: boolean): void })[]; lamps: Lamp[]; glow(k: number): void; update(eye: View): void }
 
 /** Rzeczy stojące na ulicach: latarnie, ławki, ogródki kawiarni, posągi i stojaki z rowerami. */
 export async function createProps(city: CityData, world: CollisionWorld, graph: WalkGraph, mat: Materials, start: P2): Promise<Props> {
@@ -47,13 +48,29 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   const clear = (x: number, z: number, m: number) => { const y = world.groundAt(x, z, -1e9); for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (world.blocked(x + a, z + b, y)) return false; return !used.some((u) => Math.hypot(u[0] - x, u[1] - z) < m * 1.7); };
 
   // Latarnie z mapy i pary na moście Karola.
-  const lamps = field(lamp, 190), addLamp = (x: number, y: number, z: number, yaw: number) => { lamps.add(x, y, z, yaw, 1.12); };
+  const lamps = field(lamp, 190), lights: Lamp[] = [], addLamp = (x: number, y: number, z: number, yaw: number) => { lamps.add(x, y, z, yaw, 1.12); lights.push({ x, y: y + 3.95, z }); };
   for (const p of city.points) if (p.k === 'lamp') {
     // Latarnie nad wodą należą do mostów; pary na moście Karola stoją niżej w kodzie.
     if (world.inRiver(p.x, p.z) || world.decks.some((d) => { const s = d.along(p.x, p.z), o = d.at(s); return d.length > 60 && s > 8 && s < d.length - 8 && Math.hypot(p.x - o.p[0], p.z - o.p[1]) < 13; })) continue;
     const [x, z] = world.freeSpot(p.x, p.z, world.groundAt(p.x, p.z, -1e9), 0.3), y = world.groundAt(x, z, -1e9); if (Math.hypot(x - p.x, z - p.z) > 3) continue; addLamp(x, y, z, r() * 6); world.addPost(x, z, 0.14); }
   const deck = world.decks.find((d) => d.name === 'Karlův most') as Deck, sts = bridgeStatues(deck, city), ss = [...new Set(sts.map((s) => Math.round(s.s)))].sort((a, b) => a - b).filter((s, i, l) => !i || s - l[i - 1] > 4);
   ss.slice(1).forEach((s, i) => { const m = (s + ss[i]) / 2, o = deck.at(m); for (const k of [-1, 1]) addLamp(o.p[0] - o.d[1] * k * 4.15, deck.height(m), o.p[1] + o.d[0] * k * 4.15, Math.atan2(o.d[0], o.d[1])); });
+
+
+  // Gdzie mapa nie ma latarni, w wąskich ulicach wiszą kinkiety na ścianach kamienic.
+  const pane = new THREE.MeshStandardMaterial({ color: '#d8cfb8', roughness: 0.35 }), iron = '#1f2422';
+  const wall = field([{ m: bikeMaterial(), g: merge([tube([[0, 0, 0], [0, 0.32, 0.12], [0, 0.36, 0.5], [0, 0.26, 0.62]], 0.022, iron), tube([[0, -0.18, 0], [0, 0.05, 0.2], [0, 0.3, 0.34]], 0.014, iron), part(new THREE.BoxGeometry(0.12, 0.46, 0.04), iron, { p: [0, 0.03, 0.02] }), part(new THREE.CylinderGeometry(0.03, 0.2, 0.13, 6), iron, { p: [0, 0.2, 0.62] }), part(new THREE.CylinderGeometry(0.1, 0.07, 0.05, 6), iron, { p: [0, -0.27, 0.62] })]) }, { m: pane, g: new THREE.CylinderGeometry(0.165, 0.1, 0.38, 6).translate(0, -0.055, 0.62) }], 150, false);
+  const near = new Map<string, Lamp[]>(), note = (l: Lamp) => { const c = `${Math.floor(l.x / 22)},${Math.floor(l.z / 22)}`; (near.get(c) ?? near.set(c, []).get(c)!).push(l); }, dark = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const l of near.get(`${Math.floor(x / 22) + a},${Math.floor(z / 22) + b}`) ?? []) if (Math.hypot(l.x - x, l.z - z) < 21) return false; return true; };
+  lights.forEach(note);
+  for (const e of graph.edges) for (let s = 5; s < e.len; s += 7) {
+    const p = graph.point(e, s / e.len, 0); if (!dark(p.x, p.z) || world.inRiver(p.x, p.z)) continue;
+    const a = graph.nodes[e.a], b = graph.nodes[e.b], ux = (b.x - a.x) / e.len, uz = (b.z - a.z) / e.len, y = world.groundAt(p.x, p.z, p.y + 0.5), first = r() < 0.5 ? 1 : -1;
+    for (const k of [first, -first]) {
+      let d = 0.8; while (d < 8 && !world.solid(p.x - uz * k * d, p.z + ux * k * d, y + 1)) d += 0.1; if (d >= 8 || !world.solid(p.x - uz * k * d, p.z + ux * k * d, y + 4.4)) continue;
+      const x = p.x - uz * k * (d - 0.08), z = p.z + ux * k * (d - 0.08); wall.add(x, y + 3.9, z, Math.atan2(uz * k, -ux * k)); const l = { x: x + uz * k * 0.7, y: y + 3.85, z: z - ux * k * 0.7 }; lights.push(l); note(l); break;
+    }
+  }
+  const bulbs = [pane, ...lamp.map((q) => q.m as THREE.MeshStandardMaterial).filter((m) => /glass|bulb/.test(m.name))]; for (const m of bulbs) m.emissive.setRGB(1, 0.58, 0.25);
 
   // Posągi: grupy z mapy na cokołach.
   const sand = statue.map(({ g, m }) => { const o = m as THREE.MeshStandardMaterial; return { g, m: new THREE.MeshStandardMaterial({ color: '#7f7a72', roughness: 0.95, normalMap: o.normalMap, normalScale: new THREE.Vector2(0.7, 0.7) }) }; });
@@ -118,7 +135,7 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   };
   rack(start, 6);
   for (const p of city.points) if (p.k === 'bike' && p.x > -1040 && p.x < 945 && p.z > -730 && p.z < 395) rack([p.x, p.z], 4);
-  return { object, seats, bikes, update(eye) { for (const f of fields) f.update(eye); } };
+  return { lamps: lights, glow(k) { for (const m of bulbs) m.emissiveIntensity = k * (m === pane ? 3.2 : /bulb/.test(m.name) ? 9 : 2.2); }, object, seats, bikes, update(eye) { for (const f of fields) f.update(eye); } };
 }
 /** Krzesła w zestawie, w układzie stolika; ustalane na podstawie modelu. */
 const chairs: Seat[] = [{ x: 0.04, y: 0, z: 0.57, yaw: Math.PI + 0.24 }, { x: -0.06, y: 0, z: -0.5, yaw: 0.27 }];

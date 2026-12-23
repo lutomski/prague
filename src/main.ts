@@ -11,9 +11,9 @@ import type { Pose } from './life/crowd.ts';
 import { Cruise } from './life/boat.ts';
 import { People } from './life/people.ts';
 import { createProps } from './life/props.ts';
-import { Pigeons, River, Trams } from './life/traffic.ts';
+import { Pigeons, River, Trams, tramLights } from './life/traffic.ts';
 import { WalkGraph } from './life/walkGraph.ts';
-import { CollisionWorld } from './physics/collision.ts';
+import { BOUNDS, CollisionWorld } from './physics/collision.ts';
 import { AutoWalk } from './player/autoWalk.ts';
 import { Player } from './player/controller.ts';
 import { Keys } from './player/input.ts';
@@ -32,9 +32,12 @@ import { createTextures } from './world/textures.ts';
 import { createVegetation } from './world/vegetation.ts';
 import { createWater } from './world/water.ts';
 import { Precipitation } from './world/precipitation.ts';
+import { Clock, TIMES, blaze, dayAt, streetLife, windows } from './world/daytime.ts';
+import type { Time } from './world/daytime.ts';
+import { LAMPLIGHT, lampPoints, layLamps } from './world/lamplight.ts';
 import { WEATHERS, approach, parseWeather } from './world/weather.ts';
 import type { Weather } from './world/weather.ts';
-import { SURFACE, weatherProof } from './world/wetness.ts';
+import { SURFACE, nightProof, weatherProof } from './world/wetness.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const START: P2 = [738, -36];
@@ -57,8 +60,9 @@ async function main() {
   const [tex, crowd] = await Promise.all([createTextures(8, (f) => void status('Wczytuję bruk, tynki i dachówki…', 0.05 + f * 0.4)), Crowd.load()]);
   await status('Stawiam kamienice…', 0.5);
   const mat = createMaterials(tex, SUN), decks = createDecks(city, terrain), world = new CollisionWorld(city, terrain, decks), graph = new WalkGraph(city, world), scene = new THREE.Scene();
-  let quality: Quality = 'wysoka', weather: Weather = 'słonecznie';
-  try { const q = localStorage.getItem('praga-jakość'); if (q && q in QUALITY) quality = q as Quality; weather = parseWeather(localStorage.getItem('praga-pogoda')); } catch { /* prywatne okno bez pamięci */ }
+  let quality: Quality = 'wysoka', weather: Weather = 'słonecznie', time: Time | null = 'popołudnie', flowing = true;
+  try { const q = localStorage.getItem('praga-jakość'); if (q && q in QUALITY) quality = q as Quality; weather = parseWeather(localStorage.getItem('praga-pogoda')); const t = localStorage.getItem('praga-pora'); if (t && Object.hasOwn(TIMES, t)) time = t as Time; flowing = localStorage.getItem('praga-czas') !== 'stoi'; } catch { /* prywatne okno bez pamięci */ }
+  const clock = new Clock(TIMES[time!], flowing);
   const sky = new Sky(tex.sky, QUALITY[quality].shadow, 1100);
   const fog = (scene.fog = new THREE.FogExp2(0xffffff, 0)), air = approach(WEATHERS[weather]), fall = new Precipitation();
   const buildings = createBuildings(city, terrain, mat);
@@ -80,17 +84,21 @@ async function main() {
   const open = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.42), dark); open.position.set(0.2, 0.05, 1.15); box.add(open); box.position.set(spot[0], by, spot[1]); box.rotation.y = busker.yaw;
   const ride = new RidingBike(bikeMaterial());
   scene.add(props.object, crowd.object, trams.object, river.object, cruise.object, cruise.wakes, pigeons.object, box, ride.object, fall.object, people.umbrellas.mesh);
+  await status('Zapalam latarnie…', 0.9);
+  layLamps(props.lamps, city, terrain, charles, { x0: BOUNDS.x0, z0: BOUNDS.z0, w: BOUNDS.x1 - BOUNDS.x0, h: BOUNDS.z1 - BOUNDS.z0 }, (x, z) => world.solid(x, z, terrain.heightAt(x, z) + 1.5));
+  const points = lampPoints(props.lamps), lantern = new THREE.PointLight(new THREE.Color(1, 0.6, 0.28), 0, 16, 1.5); scene.add(points.object, lantern); nightProof(crowd.object);
   const own = new Set<THREE.Material>(); crowd.object.traverse((o) => { if (o instanceof THREE.Mesh) own.add(o.material); }); water.object.traverse((o) => { if (o instanceof THREE.Mesh) own.add(o.material); });
   weatherProof(scene, new Set([mat.ground, mat.cobble]), own);
   await status('Czekam na dobre światło…', 0.95);
 
   const cam = new THREE.PerspectiveCamera(64, 1, 0.12, 5200), first = world.freeSpot(START[0], START[1], terrain.heightAt(...START), 0.6), player = new Player(world, first[0], first[1]), keys = new Keys(), auto = new AutoWalk(graph), sound = new Sound();
   player.yaw = player.heading = Math.atan2(START[0] - 830, START[1] + 95); player.pitch = 0.1;
-  let lightT = 0, total = 0;
+  let lightT = 0, total = 0, life = streetLife(clock.hour), scenery = blaze(air.now, dayAt(clock.hour));
   const showWeather = (relight: boolean) => {
-    const l = air.now; sky.apply(l, total); fog.color.setRGB(...l.haze); fog.density = l.fog; scene.environmentIntensity = l.env;
-    SURFACE.uWet.value = l.wet; SURFACE.uSnow.value = l.snow; SURFACE.uGlow.value = 0.35 + 0.65 * (l.sun / WEATHERS.słonecznie.sun);
-    water.weather(l); people.weather(l.walkers, l.seats, l.rain);
+    const day = dayAt(clock.hour), l = (scenery = blaze(air.now, day)), k = l.lamps; life = streetLife(clock.hour); sky.apply(l, day, total); fog.color.setRGB(...l.haze); fog.density = l.fog; scene.environmentIntensity = l.env;
+    SURFACE.uWet.value = l.wet; SURFACE.uSnow.value = l.snow; SURFACE.uGlow.value = 0.35 * l.ambient + 0.65 * (l.sun / WEATHERS.słonecznie.sun);
+    LAMPLIGHT.uLamps.value = k; SURFACE.uLit.value = windows(clock.hour) * k; props.glow(k); tramLights(k); trams.service = life.trams; fall.tint(l.ambient * 0.9 + k * 0.1); points.set(k, renderer.getPixelRatio());
+    water.weather(l); people.weather(l.walkers * life.walkers, l.seats * life.seats, l.rain);
     post.grade.uniforms.uExp.value = l.exposure; post.grade.uniforms.uWarm.value = l.warm;
     if (relight) scene.environment = sky.environment(renderer);
   };
@@ -99,6 +107,15 @@ async function main() {
     const row = document.createElement('div'); row.className = 'row weather'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Pogoda');
     for (const w of Object.keys(WEATHERS) as Weather[]) { const e = document.createElement('button'); e.type = 'button'; e.textContent = w; e.setAttribute('aria-pressed', String(w === weather)); e.onclick = () => { setWeather(w); for (const q of row.children) q.setAttribute('aria-pressed', String(q === e)); }; row.append(e); }
     return row;
+  };
+  const remember = () => { try { localStorage.setItem('praga-pora', time ?? 'popołudnie'); localStorage.setItem('praga-czas', clock.flowing ? 'płynie' : 'stoi'); } catch { /* jw. */ } };
+  const timeRow = (): HTMLElement => {
+    const row = document.createElement('div'); row.className = 'row weather'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Pora dnia');
+    const add = (t: string, on: () => boolean, f: () => void) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.onclick = () => { f(); remember(); mark(); }; row.append(e); marks.push(() => e.setAttribute('aria-pressed', String(on()))); }, marks: (() => void)[] = [], mark = () => { for (const m of marks) m(); };
+    for (const t of Object.keys(TIMES) as Time[]) add(t, () => t === time, () => { time = t; clock.to(TIMES[t]); });
+    add('teraz w Pradze', () => false, () => { const p = pragueTime(); time = null; clock.to(p.h + p.m / 60); });
+    add('czas płynie', () => clock.flowing, () => { clock.flowing = !clock.flowing; });
+    mark(); return row;
   };
   let post: Post, scale = 1, pinned = false;
   const resize = () => { const r = Math.min(devicePixelRatio, QUALITY[quality].ratio) * scale; renderer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight, false); post.resize(innerWidth, innerHeight, r); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
@@ -123,7 +140,7 @@ async function main() {
   function fillMenu() {
     const h = (t: string) => { const e = document.createElement('h2'); e.textContent = t; return e; }, b = (t: string, f: () => void, on?: boolean, cls = '') => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.className = cls; if (on !== undefined) e.setAttribute('aria-pressed', String(on)); e.onclick = f; return e; }, row = document.createElement('div');
     row.className = 'row'; row.append(...(Object.keys(QUALITY) as Quality[]).map((q) => b(q, () => { setQuality(q); fillMenu(); }, q === quality)));
-    menu.replaceChildren(b('Wracam na spacer', () => { showMenu(false); lock(); }, undefined, 'go'), b('Spacer bez sterowania', () => { auto.start(player); showMenu(false); }), b('Dźwięk', () => { sound.toggle(); fillMenu(); }, !sound.muted), h('Pogoda'), weatherRow(), h('Przenieś mnie'), ...PLACES.map((p) => b(`${p.pl} · ${p.name}`, () => teleport(p))), h('Jakość obrazu'), row);
+    menu.replaceChildren(b('Wracam na spacer', () => { showMenu(false); lock(); }, undefined, 'go'), b('Spacer bez sterowania', () => { auto.start(player); showMenu(false); }), b('Dźwięk', () => { sound.toggle(); fillMenu(); }, !sound.muted), h('Pogoda'), weatherRow(), h('Pora dnia'), timeRow(), h('Przenieś mnie'), ...PLACES.map((p) => b(`${p.pl} · ${p.name}`, () => teleport(p))), h('Jakość obrazu'), row);
   }
 
   keys.listen(window);
@@ -165,22 +182,31 @@ async function main() {
   };
   trams.ring = (d) => sound.tramBell(d);
 
+  const now24 = () => { const m = Math.floor(clock.hour * 60 + 1e-6) % 1440; return { h: Math.floor(m / 60), m: m % 60, s: 0 }; }, away = (x: number, z: number) => people.hidden(seenBy, x, z);
   const seenBy: View = { x: 0, z: 0, dx: 0, dz: -1, cos: 0 };
   const eye = new THREE.Vector3(), me: Pose = { who: crowd.people.findIndex((p) => p.name === 'Male_Adult_04'), x: 0, y: 0, z: 0, yaw: 0, clip: 'idle', frame: 0, scale: 1, shade: 0.6 };
   let dry = air.now.rain < 0.5, last = performance.now(), slow = 0, fast = 0, mapT = 0, clockT = 0, frames = 0;
   const frame = (now: number) => {
     const dt = Math.min(0.25, (now - last) / 1000); last = now; total += dt; frames++;
-    // Światło otoczenia przelicza się co 0,3 s przejścia i raz na jego końcu.
-    if (air.step(dt)) { const end = air.done, due = (lightT -= dt) < 0; if (due) lightT = 0.3; showWeather(due || end); } else sky.drift(total);
+    // Słońce i cienie suną co klatkę. Światło otoczenia jest drogie: co 0,3 s przy zmianie, co 10 s przy płynącym czasie.
+    const was = clock.hour, swept = clock.sweeping, turning = air.step(dt); clock.step(dt); const quick = turning || clock.sweeping;
+    if (quick || clock.hour !== was) { if (quick) lightT = Math.min(lightT, 0.3); const due = (lightT -= dt) < 0; if (due) lightT = 10; showWeather(due || (turning && air.done) || (swept && !clock.sweeping)); } else sky.drift(total);
+    if (time && clock.flowing && !clock.sweeping && Math.abs(clock.hour - TIMES[time]) > 0.6) time = null;
     fall.update(dt, total, air.now.rain, air.now.flakes);
     if (playing) {
       const f = (keys.down('KeyW', 'ArrowUp') ? 1 : 0) - (keys.down('KeyS', 'ArrowDown') ? 1 : 0), s = (keys.down('KeyD', 'ArrowRight') ? 1 : 0) - (keys.down('KeyA', 'ArrowLeft') ? 1 : 0), i = menu.hidden === false ? { forward: 0, side: 0, fast: false } : auto.active ? auto.steer(player, dt) : { forward: f, side: s, fast: keys.down('ShiftLeft', 'ShiftRight') };
       if (voyage.active) voyage.update(dt, total, i, player); else player.update(dt, i); steering += (-i.side * 0.35 / (1 + player.speed * 0.4) - steering) * (1 - Math.exp(-dt * 7));
       if (bike && auto.active) player.yaw += Math.atan2(Math.sin(player.heading - player.yaw), Math.cos(player.heading - player.yaw)) * (1 - Math.exp(-dt * 1.5));
     } else player.yaw += Math.sin(total * 0.12) * dt * 0.018;
-    const p = player, riding = p.mode === 'bike', want = air.now.rain < 0.5; if (dry !== want && people.hidden(seenBy, spot[0], spot[1])) dry = want;
+    const p = player, riding = p.mode === 'bike', want = air.now.rain < 0.5 && life.walkers > 0.35; if (dry !== want && people.hidden(seenBy, spot[0], spot[1])) dry = want;
     const extra: Pose[] = cruise.update(dt, total); if (dry) extra.push(busker); box.visible = dry;
     if (riding) ride.update(p.x, p.y, p.z, p.heading, p.lean, p.travelled, steering);
+    // Jedno prawdziwe światło wędruje: lampion na najbliższym statku albo lampka roweru.
+    lantern.intensity = 0;
+    if (scenery.lamps > 0.01) {
+      let best = 70; for (const b of cruise.line.boats(total)) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < best) { best = d; lantern.position.set(b.x, 2.5, b.z); lantern.intensity = 9 * scenery.lamps; } }
+      if (riding) { lantern.position.set(p.x - Math.sin(p.heading) * 1.6, p.y + 1, p.z - Math.cos(p.heading) * 1.6); lantern.intensity = 4 * scenery.lamps; }
+    }
     bob = p.travelled * (Math.PI / 0.72);
     const amp = riding ? 0 : Math.min(1, p.speed / 1.5) * 0.017, fx = -Math.sin(p.heading), fz = -Math.cos(p.heading);
     if (behind && !voyage.active) {
@@ -194,18 +220,18 @@ async function main() {
     // Zapas 12 stopni ponad kadr, żeby nic nie wyskakiwało na brzegach.
     Object.assign(seenBy, { x: eye.x, z: eye.z, dx: -Math.sin(p.yaw), dz: -Math.cos(p.yaw), cos: Math.abs(p.pitch) > 0.7 ? -1 : Math.cos(Math.min(3, Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect) + 0.21)) });
     busker.frame += dt * 4; busker.yaw += Math.sin(total * 1.7) * dt * 0.05;
-    people.update(dt, seenBy, p, extra); trams.update(dt, p); river.update(dt); pigeons.update(dt, p); if (pigeons.scared) sound.flutter();
+    people.update(dt, seenBy, p, extra); trams.update(dt, p); river.update(dt, life.walkers > 0.5 && scenery.lamps < 0.5, away); pigeons.update(dt, p, scenery.lamps < 0.6, away); if (pigeons.scared) sound.flutter();
     props.update(seenBy); buildings.update(eye, 130); water.update(total); trees.update(total, eye);
-    if ((clockT -= dt) < 0) { clockT = 1; orloj.update(); }
+    if ((clockT -= dt) < 0) { clockT = 1; orloj.update(now24()); $('clock').textContent = `${now24().h}:${String(now24().m).padStart(2, '0')}`; }
     if (playing && (mapT -= dt) < 0) {
       mapT = 0.066; map.draw(p.x, p.z, p.yaw, props.bikes);
       const b = riding || voyage.active ? null : nearBike(), sea = riding ? null : boatHint(); say(sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
-      const t = pragueTime(), river_ = voyage.active ? 1 : Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
-      sound.update({ crowd: Math.max(0.15, rynek, most) * air.now.walkers, river: river_, trees: Math.max(0.15, 1 - Math.hypot(p.x + 200, p.z - 60) / 160), tram: trams.nearest, busker: dry ? Math.hypot(p.x - spot[0], p.z - spot[1]) : Infinity, rain: air.now.rain, snow: air.now.snow, moving: p.speed, bike: riding, travelled: p.travelled }, t.h, t.m);
+      const t = now24(), river_ = voyage.active ? 1 : Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
+      sound.update({ crowd: Math.max(0.15, rynek, most) * air.now.walkers * (0.12 + 0.88 * life.walkers), night: scenery.lamps, river: river_, trees: Math.max(0.15, 1 - Math.hypot(p.x + 200, p.z - 60) / 160), tram: trams.nearest, busker: dry ? Math.hypot(p.x - spot[0], p.z - spot[1]) : Infinity, rain: air.now.rain, snow: air.now.snow, moving: p.speed, bike: riding, travelled: p.travelled }, t.h, clock.sweeping ? 1 : t.m);
     }
     if (playing && (placeT -= dt) < 0) { placeT = 0.6; const q = finder.at(p.x, p.z); if (q && q.name !== shownPlace) { shownPlace = q.name; place.children[0].textContent = q.name; place.children[1].textContent = q.pl; place.style.opacity = '1'; placeT = 4.5; } else place.style.opacity = '0'; }
     // Co drugą klatkę wystarcza, chyba że widać własną postać w ruchu: wtedy cień odstawałby od kół.
-    renderer.shadowMap.needsUpdate = (frames % 2 === 0 || voyage.active || (behind && p.speed > 0.3)) && air.now.sun > 0; water.reflect(eye.y < 40 && eye.x > -420 && eye.x < 440, [cruise.wakes, props.object, crowd.object, pigeons.object, fall.object, people.umbrellas.mesh]);
+    renderer.shadowMap.needsUpdate = (frames % 2 === 0 || voyage.active || (behind && p.speed > 0.3)) && scenery.sun > 0; water.reflect(eye.y < 40 && eye.x > -420 && eye.x < 440, [cruise.wakes, props.object, crowd.object, pigeons.object, fall.object, people.umbrellas.mesh]);
     renderer.info.reset(); post.render(total, dt);
     if (photo) { photo = false; canvas.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `praga-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/jpeg', 0.94); }
     // Rozdzielczość dopasowuje się do karty graficznej, żeby ruch był płynny.
@@ -213,7 +239,7 @@ async function main() {
   };
   renderer.setAnimationLoop(frame);
   const go = (t: string, bikeStart: boolean) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => begin(bikeStart); return b; };
-  $('actions').replaceChildren(go('Idę pieszo', false), go('Biorę rower', true)); $('actions').after(weatherRow());
-  if (import.meta.env.DEV) Object.assign(window, { P: { setWeather, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
+  $('actions').replaceChildren(go('Idę pieszo', false), go('Biorę rower', true)); $('actions').after(weatherRow(), timeRow());
+  if (import.meta.env.DEV) Object.assign(window, { P: { setWeather, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
 }
 main().catch(fail);
