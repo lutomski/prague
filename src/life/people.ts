@@ -11,7 +11,8 @@ import { outside } from '../world/weather.ts';
 import { Umbrellas } from './umbrellas.ts';
 
 interface Walker extends Pose { edge: number; dir: 1 | -1; t: number; off: number; speed: number; friend: number; dodge: number; pause: number; out: boolean }
-export interface Seat { x: number; y: number; z: number; yaw: number }
+/** place: nazwa lokalu, bez niej to ławka; view: 1 twarzą do ulicy, -1 do ściany. */
+export interface Seat { x: number; y: number; z: number; yaw: number; place?: string; view?: number }
 const NEAR = 25, REACH = FAR + 18;
 
 /** Spacerowicze wokół gracza. Kto odejdzie za daleko, zaczyna gdzie indziej, ale wyłącznie tam, gdzie gracz go nie widzi. */
@@ -23,7 +24,7 @@ export class People {
     this.crowd = crowd; this.graph = graph; this.world = world;
     const r = this.r, who = () => Math.floor(r() * crowd.people.length);
     const pose = (clip: Clip): Pose => ({ who: who(), x: 0, y: 0, z: 0, yaw: r() * 6.28, clip, frame: r() * 30, scale: 0.96 + r() * 0.07, shade: r() });
-    for (const s of seats) if (r() < 0.34) { const p = { ...pose('sit'), ...s }; if (/Child/.test(crowd.people[p.who].name)) continue; this.still.push({ ...p, out: true }); }
+    for (const s of seats) if (r() < 0.42) { const p = { ...pose('sit'), ...s }; if (/Child/.test(crowd.people[p.who].name)) continue; this.still.push({ ...p, out: true }); }
     for (const g of groups) for (let i = 0; i < g.n; i++) {
       // Stoją w kółkach po dwoje i troje, zwróceni do siebie albo do zabytku.
       const c: P2 = [g.at[0] + (r() - 0.5) * g.spread, g.at[1] + (r() - 0.5) * g.spread], k = 1 + Math.floor(r() * 3), a0 = r() * 6.28;
@@ -53,6 +54,9 @@ export class People {
     }
   }
 
+  /** Krzesło gracza: nikt na nim nie usiądzie, dopóki gracz siedzi. */
+  reserved: Seat | null = null;
+  taken(s: Seat): boolean { return this.still.some((p) => p.out && p.clip === 'sit' && p.x === s.x && p.z === s.z); }
   weather(walkers: number, seats: number, rain: number) { this.walkersOut = walkers; this.seatsOut = seats; this.rain = rain; }
   private show(w: Walker, i: number, eye: View) {
     if (!w.out) return;
@@ -80,7 +84,7 @@ export class People {
     });
     c.begin(); this.umbrellas.begin();
     for (const p of extra) c.draw(p, eye);
-    this.still.forEach((p, i) => { p.frame += dt * (p.clip === 'sit' ? 1.2 : 2.8); settle(p, this.rain < 0.5 && outside(i, p.clip === 'sit' ? this.seatsOut : this.walkersOut)); if (p.out) c.draw(p, eye); });
+    this.still.forEach((p, i) => { p.frame += dt * (p.clip === 'sit' ? 1.2 : 2.8); settle(p, this.rain < 0.5 && outside(i, p.clip === 'sit' ? this.seatsOut : this.walkersOut) && !(this.reserved && p.x === this.reserved.x && p.z === this.reserved.z)); if (p.out) c.draw(p, eye); });
     this.walkers.forEach((w, i) => {
       const lead = w.friend >= 0 ? this.walkers[w.friend] : null;
       if (lead) {

@@ -276,7 +276,7 @@ for (const e of core) {
     const key = `${k}${Math.round(x)}${Math.round(z)}`;
     if (!k || seenPoint.has(key)) continue;
     seenPoint.add(key);
-    points.push({ k, x: +x.toFixed(1), z: +z.toFixed(1), ...(t.name && { n: t.name }), ...(num(t.direction) !== undefined && { d: num(t.direction) }) });
+    points.push({ k, x: +x.toFixed(1), z: +z.toFixed(1), ...(t.name && { n: t.name }), ...(num(t.direction) !== undefined && { d: num(t.direction) }), ...(k === 'cafe' && { t: t.amenity, ...(t.outdoor_seating && !/^(no|roof)$/.test(t.outdoor_seating) && { o: 1 as const }) }) });
     continue;
   }
   if (t.railway === 'tram') { if (t.tunnel !== 'yes') trams.push(flat(pts(e.geometry))); continue; }

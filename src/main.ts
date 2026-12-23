@@ -16,6 +16,7 @@ import { WalkGraph } from './life/walkGraph.ts';
 import { BOUNDS, CollisionWorld } from './physics/collision.ts';
 import { AutoWalk } from './player/autoWalk.ts';
 import { Player } from './player/controller.ts';
+import { Sitting } from './player/sitting.ts';
 import { Keys } from './player/input.ts';
 import { Minimap } from './ui/minimap.ts';
 import { PLACES, PlaceFinder } from './ui/places.ts';
@@ -91,7 +92,7 @@ async function main() {
   weatherProof(scene, new Set([mat.ground, mat.cobble]), own);
   await status('Czekam na dobre światło…', 0.95);
 
-  const cam = new THREE.PerspectiveCamera(64, 1, 0.12, 5200), first = world.freeSpot(START[0], START[1], terrain.heightAt(...START), 0.6), player = new Player(world, first[0], first[1]), keys = new Keys(), auto = new AutoWalk(graph), sound = new Sound();
+  const cam = new THREE.PerspectiveCamera(64, 1, 0.12, 5200), first = world.freeSpot(START[0], START[1], terrain.heightAt(...START), 0.6), player = new Player(world, first[0], first[1]), keys = new Keys(), auto = new AutoWalk(graph), sitting = new Sitting(), sound = new Sound();
   player.yaw = player.heading = Math.atan2(START[0] - 830, START[1] + 95); player.pitch = 0.1;
   let lightT = 0, total = 0, life = streetLife(clock.hour), scenery = blaze(air.now, dayAt(clock.hour));
   const showWeather = (relight: boolean) => {
@@ -122,11 +123,12 @@ async function main() {
   const setQuality = (q: Quality) => { quality = q; scale = 1; try { localStorage.setItem('praga-jakość', q); } catch { /* jw. */ } post?.dispose(); post = createPost(renderer, scene, cam, QUALITY[q].ao, true); sky.light.shadow.mapSize.setScalar(QUALITY[q].shadow); sky.light.shadow.map?.dispose(); sky.light.shadow.map = null; resize(); showWeather(false); };
   setQuality(quality); showWeather(true); addEventListener('resize', resize);
 
-  let playing = false, behind = false, photo = false, bike: (typeof props.bikes)[number] | null = null, shownPlace = '', placeT = 0, bob = 0, steering = 0;
+  let satFor = 0, playing = false, behind = false, photo = false, bike: (typeof props.bikes)[number] | null = null, shownPlace = '', placeT = 0, bob = 0, steering = 0;
   const finder = new PlaceFinder(city, (x, z) => charles.contains(x, z) && charles.heightAt(x, z) - player.y < 1.3), map = new Minimap($('map'), city), prompt = $('prompt'), menu = $('menu'), place = $('place');
   const say = (t: string | null) => { prompt.hidden = !t; if (t) prompt.innerHTML = t; };
   const nearBike = () => { let b: typeof bike = null, d = 2.5; for (const q of props.bikes) { const e = Math.hypot(q.x - player.x, q.z - player.z); if (e < d && Math.abs(q.y - player.y) < 2) { d = e; b = q; } } return b; };
   const mount = (b: NonNullable<typeof bike>) => { b.hide(true); props.bikes.splice(props.bikes.indexOf(b), 1); bike = b; player.mount(b); [player.x, player.z] = world.freeSpot(b.x, b.z, b.y, 0.5); ride.object.visible = true; };
+  const nearSeat = () => (bike || voyage.active || sitting.active ? null : sitting.near(player, props.seats, (s) => people.taken(s)));
   const loose = new THREE.Group(); scene.add(loose);
   const dismount = () => {
     const at = player.dismount(), b = bike!; bike = null; ride.object.visible = false;
@@ -136,11 +138,11 @@ async function main() {
   };
   const lock = () => { try { const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* rozglądanie działa też przeciąganiem */ } };
   const showMenu = (v: boolean) => { menu.hidden = !v; if (v) { keys.clear(); fillMenu(); menu.querySelector('button')?.focus(); } else canvas.focus(); };
-  const teleport = (p: (typeof PLACES)[number]) => { if (bike) dismount(); voyage.abandon(); const y = p.name === 'Karlův most' ? charles.heightAt(...p.at) : world.groundAt(p.at[0], p.at[1], -1e9), s = world.freeSpot(p.at[0], p.at[1], y, 0.4); player.x = s[0]; player.z = s[1]; player.y = world.groundAt(s[0], s[1], y + 0.5); if (p.look) player.yaw = player.heading = Math.atan2(s[0] - p.look[0], s[1] - p.look[1]); player.pitch = 0.06; auto.stop(); auto.lost = false; shownPlace = ''; showMenu(false); lock(); };
+  const teleport = (p: (typeof PLACES)[number]) => { if (bike) dismount(); voyage.abandon(); sitting.abandon(); people.reserved = null; const y = p.name === 'Karlův most' ? charles.heightAt(...p.at) : world.groundAt(p.at[0], p.at[1], -1e9), s = world.freeSpot(p.at[0], p.at[1], y, 0.4); player.x = s[0]; player.z = s[1]; player.y = world.groundAt(s[0], s[1], y + 0.5); if (p.look) player.yaw = player.heading = Math.atan2(s[0] - p.look[0], s[1] - p.look[1]); player.pitch = 0.06; auto.stop(); auto.lost = false; shownPlace = ''; showMenu(false); lock(); };
   function fillMenu() {
     const h = (t: string) => { const e = document.createElement('h2'); e.textContent = t; return e; }, b = (t: string, f: () => void, on?: boolean, cls = '') => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.className = cls; if (on !== undefined) e.setAttribute('aria-pressed', String(on)); e.onclick = f; return e; }, row = document.createElement('div');
     row.className = 'row'; row.append(...(Object.keys(QUALITY) as Quality[]).map((q) => b(q, () => { setQuality(q); fillMenu(); }, q === quality)));
-    menu.replaceChildren(b('Wracam na spacer', () => { showMenu(false); lock(); }, undefined, 'go'), b('Spacer bez sterowania', () => { auto.start(player); showMenu(false); }), b('Dźwięk', () => { sound.toggle(); fillMenu(); }, !sound.muted), h('Pogoda'), weatherRow(), h('Pora dnia'), timeRow(), h('Przenieś mnie'), ...PLACES.map((p) => b(`${p.pl} · ${p.name}`, () => teleport(p))), h('Jakość obrazu'), row);
+    menu.replaceChildren(b('Wracam na spacer', () => { showMenu(false); lock(); }, undefined, 'go'), b('Spacer bez sterowania', () => { sitting.abandon(); people.reserved = null; auto.start(player); showMenu(false); }), b('Dźwięk', () => { sound.toggle(); fillMenu(); }, !sound.muted), h('Pogoda'), weatherRow(), h('Pora dnia'), timeRow(), h('Przenieś mnie'), ...PLACES.map((p) => b(`${p.pl} · ${p.name}`, () => teleport(p))), h('Jakość obrazu'), row);
   }
 
   keys.listen(window);
@@ -158,8 +160,9 @@ async function main() {
     if (e.code === 'Escape') { showMenu(menu.hidden === true); return; }
     if (!menu.hidden) return;
     if (/^(Key[WASD]|Arrow)/.test(e.code)) { auto.stop(); auto.lost = false; if (e.code.startsWith('Arrow')) e.preventDefault(); }
-    if (e.code === 'KeyE') { if (voyage.active) voyage.leave(total); else if (!bike && voyage.canBoard(player, total)) { auto.stop(); voyage.board(player, total); } else if (bike) dismount(); else { const b = nearBike(); if (b) mount(b); } }
-    if (e.code === 'KeyT' && !voyage.active) { if (auto.active) auto.stop(); else auto.start(player); }
+    if (e.code === 'KeyE') { const chair = nearSeat(); if (sitting.active) sitting.stand(); else if (voyage.active) voyage.leave(total); else if (!bike && voyage.canBoard(player, total)) { auto.stop(); voyage.board(player, total); } else if (bike) dismount(); else { const b = nearBike(); if (b) mount(b); else if (chair) { auto.stop(); auto.lost = false; people.reserved = chair; sitting.sit(player, chair); sound.cup(); } } }
+    if (/^(Key[WASD]|Arrow)/.test(e.code) && sitting.settled) sitting.stand();
+    if (e.code === 'KeyT' && !voyage.active && !sitting.active) { if (auto.active) auto.stop(); else auto.start(player); }
     if (e.code === 'KeyC') behind = !behind;
     if (e.code === 'KeyM') sound.toggle();
     if (e.code === 'KeyB' && bike) sound.bicycleBell();
@@ -195,7 +198,7 @@ async function main() {
     fall.update(dt, total, air.now.rain, air.now.flakes);
     if (playing) {
       const f = (keys.down('KeyW', 'ArrowUp') ? 1 : 0) - (keys.down('KeyS', 'ArrowDown') ? 1 : 0), s = (keys.down('KeyD', 'ArrowRight') ? 1 : 0) - (keys.down('KeyA', 'ArrowLeft') ? 1 : 0), i = menu.hidden === false ? { forward: 0, side: 0, fast: false } : auto.active ? auto.steer(player, dt) : { forward: f, side: s, fast: keys.down('ShiftLeft', 'ShiftRight') };
-      if (voyage.active) voyage.update(dt, total, i, player); else player.update(dt, i); steering += (-i.side * 0.35 / (1 + player.speed * 0.4) - steering) * (1 - Math.exp(-dt * 7));
+      if (sitting.active) { sitting.update(dt, player, 1.68); if (!sitting.active) people.reserved = null; } else if (voyage.active) voyage.update(dt, total, i, player); else player.update(dt, i); steering += (-i.side * 0.35 / (1 + player.speed * 0.4) - steering) * (1 - Math.exp(-dt * 7));
       if (bike && auto.active) player.yaw += Math.atan2(Math.sin(player.heading - player.yaw), Math.cos(player.heading - player.yaw)) * (1 - Math.exp(-dt * 1.5));
     } else player.yaw += Math.sin(total * 0.12) * dt * 0.018;
     const p = player, riding = p.mode === 'bike', want = air.now.rain < 0.5 && life.walkers > 0.35; if (dry !== want && people.hidden(seenBy, spot[0], spot[1])) dry = want;
@@ -213,8 +216,8 @@ async function main() {
       const c = Math.cos(p.pitch), dx = Math.sin(p.yaw) * c, dz = Math.cos(p.yaw) * c, top = p.y + 1.65; let d = 0.4; const goal = riding ? 4.4 : 3.3;
       while (d < goal && !world.blocked(p.x + dx * (d + 0.35), p.z + dz * (d + 0.35), p.y + 0.6) ) d += 0.12;
       eye.set(p.x + dx * d + Math.cos(p.yaw) * 0.35, Math.max(world.groundAt(p.x + dx * d, p.z + dz * d, p.y + 0.5) + 0.35, top - Math.sin(p.pitch) * d), p.z + dz * d - Math.sin(p.yaw) * 0.35);
-      Object.assign(me, { x: p.x, y: p.y, z: p.z, yaw: p.heading + Math.PI, lean: riding ? -p.lean : 0, clip: riding ? 'ride' : p.speed > 0.15 ? 'walk' : 'idle', frame: riding ? RidingBike.turn(p.travelled) * crowd.people[me.who].clips.ride[1] : p.speed > 0.15 ? (p.travelled / crowd.pace(me.who, 'walk')) * 30 : total * 3 }); extra.push(me);
-    } else eye.set(p.x - fx * (riding ? 0.28 : 0), p.y + (riding ? 1.68 : 1.68) + Math.abs(Math.sin(bob)) * amp, p.z - fz * (riding ? 0.28 : 0));
+      Object.assign(me, { x: p.x, y: p.y, z: p.z, yaw: sitting.seat ? sitting.seat.yaw : p.heading + Math.PI, lean: riding ? -p.lean : 0, clip: sitting.active ? 'sit' : riding ? 'ride' : p.speed > 0.15 ? 'walk' : 'idle', frame: riding ? RidingBike.turn(p.travelled) * crowd.people[me.who].clips.ride[1] : p.speed > 0.15 ? (p.travelled / crowd.pace(me.who, 'walk')) * 30 : total * 3 }); extra.push(me);
+    } else eye.set(p.x - fx * (riding ? 0.28 : 0), p.y + (sitting.active ? sitting.eye : 1.68) + Math.abs(Math.sin(bob)) * amp, p.z - fz * (riding ? 0.28 : 0));
     cam.position.copy(eye); cam.rotation.set(p.pitch, p.yaw, riding && !behind ? p.lean * 0.45 : 0, 'YXZ'); cam.updateMatrixWorld();
 
     // Zapas 12 stopni ponad kadr, żeby nic nie wyskakiwało na brzegach.
@@ -225,7 +228,8 @@ async function main() {
     if ((clockT -= dt) < 0) { clockT = 1; orloj.update(now24()); $('clock').textContent = `${now24().h}:${String(now24().m).padStart(2, '0')}`; }
     if (playing && (mapT -= dt) < 0) {
       mapT = 0.066; map.draw(p.x, p.z, p.yaw, props.bikes);
-      const b = riding || voyage.active ? null : nearBike(), sea = riding ? null : boatHint(); say(sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
+      const b = riding || voyage.active || sitting.active ? null : nearBike(), chair = b || p.speed > 2.4 ? null : nearSeat(), html = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;'), sea = riding || sitting.active ? null : boatHint(); if (sitting.settled) satFor += 0.066; else satFor = 0;
+      say(sitting.active ? (sitting.settled && satFor < 5 ? '<kbd>E</kbd>Wstaję' : null) : sea ?? (b ? '<kbd>E</kbd>Wsiadam na rower' : riding && p.speed < 0.6 && !auto.active ? '<kbd>E</kbd>Zsiadam' : auto.active && total % 40 < 5 ? 'Dowolny kierunek przejmuje sterowanie' : chair && !auto.active ? `<kbd>E</kbd>${chair.place ? `Siadam: ${html(chair.place)}` : 'Siadam na ławce'}` : auto.lost ? 'Stąd nie ma drogi na spacer. <kbd>Esc</kbd>Wybierz miejsce' : null));
       const t = now24(), river_ = voyage.active ? 1 : Math.max(0, 1 - Math.abs(p.x - 40) / 190) * (p.z > -560 ? 1 : 0), rynek = Math.max(0, 1 - Math.hypot(p.x - 745, p.z + 50) / 130), most = charles.contains(p.x, p.z) ? 0.6 : 0;
       sound.update({ crowd: Math.max(0.15, rynek, most) * air.now.walkers * (0.12 + 0.88 * life.walkers), night: scenery.lamps, river: river_, trees: Math.max(0.15, 1 - Math.hypot(p.x + 200, p.z - 60) / 160), tram: trams.nearest, busker: dry ? Math.hypot(p.x - spot[0], p.z - spot[1]) : Infinity, rain: air.now.rain, snow: air.now.snow, moving: p.speed, bike: riding, travelled: p.travelled }, t.h, clock.sweeping ? 1 : t.m);
     }
@@ -240,6 +244,6 @@ async function main() {
   renderer.setAnimationLoop(frame);
   const go = (t: string, bikeStart: boolean) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => begin(bikeStart); return b; };
   $('actions').replaceChildren(go('Idę pieszo', false), go('Biorę rower', true)); $('actions').after(weatherRow(), timeRow());
-  if (import.meta.env.DEV) Object.assign(window, { P: { setWeather, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
+  if (import.meta.env.DEV) Object.assign(window, { P: { setWeather, sitting, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
 }
 main().catch(fail);

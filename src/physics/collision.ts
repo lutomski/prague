@@ -67,12 +67,24 @@ export class CollisionWorld {
   }
   inRiver(x: number, z: number): boolean { return this.river.some((r) => pointInRing(x, z, r.outer) && !r.holes.some((h) => pointInRing(x, z, h))); }
 
-  /** Czy punkt leży w bryle budynku, w wodzie albo poza obszarem spaceru. */
   /** Czy punkt leży wewnątrz budynku. */
   solid(x: number, z: number, y: number): boolean {
     for (const b of this.blocks.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if (y > b.y0 && y < b.y1 - 0.4 && pointInRing(x, z, b.ring) && !b.holes.some((h) => pointInRing(x, z, h))) return true;
     return false;
   }
+  /** Fragmenty elewacji w pobliżu, przed którymi da się stanąć: punkt ściany, kierunek na zewnątrz i jej długość. */
+  fronts(x: number, z: number, reach: number): { x: number; z: number; nx: number; nz: number; len: number; d: number }[] {
+    const seen = new Set<Wall>(), out: ReturnType<CollisionWorld['fronts']> = [], c = Math.ceil(reach / CELL), i0 = Math.floor(x / CELL), j0 = Math.floor(z / CELL);
+    for (let i = i0 - c; i <= i0 + c; i++) for (let j = j0 - c; j <= j0 + c; j++) for (const w of this.walls.get(this.key(i, j)) ?? []) {
+      if (w.bank || seen.has(w)) continue; seen.add(w);
+      const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (len < 2.2) continue;
+      const ux = (w.b[0] - w.a[0]) / len, uz = (w.b[1] - w.a[1]) / len, edge = Math.min(len / 2, 1.9), t = Math.max(edge, Math.min(len - edge, (x - w.a[0]) * ux + (z - w.a[1]) * uz)), px = w.a[0] + ux * t, pz = w.a[1] + uz * t, d = Math.hypot(px - x, pz - z);
+      if (d > reach) continue;
+      for (const s of [1, -1]) { const nx = -uz * s, nz = ux * s, y = this.terrain.heightAt(px + nx, pz + nz); if (this.solid(px - nx * 0.4, pz - nz * 0.4, y + 2) && !this.blocked(px + nx * 0.5, pz + nz * 0.5, y + 0.5) && !this.blocked(px + nx * 1.3, pz + nz * 1.3, y + 0.5)) out.push({ x: px, z: pz, nx, nz, len, d }); }
+    }
+    return out;
+  }
+  /** Czy punkt leży w bryle budynku, w wodzie albo poza obszarem spaceru. */
   blocked(x: number, z: number, y: number): boolean {
     if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return true;
     return this.solid(x, z, y) || !this.deckAt(x, z, y) && this.inRiver(x, z);

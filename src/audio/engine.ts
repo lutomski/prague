@@ -34,6 +34,8 @@ export class Sound {
   bell(f = 164, vol = 0.12, at = 0) { if (!this.ctx) return; const t = this.ctx.currentTime + at; for (const [k, v, l] of [[0.5, 0.7, 6], [1, 1, 4.5], [1.19, 0.6, 3.5], [1.5, 0.45, 2.6], [2, 0.6, 2.2], [2.74, 0.25, 1.3], [3.76, 0.15, 0.8]]) this.tone(f * k, t, l, vol * v, 'sine', 1, 0.004); }
   tramBell(d: number) { const v = loudness(d, 90); if (!this.ctx || !v) return; const t = this.ctx.currentTime; for (const q of [0, 0.16]) for (const f of [1870, 2790]) this.tone(f, t + q, 0.5, 0.05 * v, 'sine', 0.5, 0.002); }
   bicycleBell() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const q of [0, 0.09, 0.34, 0.43]) this.tone(2650 + q * 60, t + q, 0.45, 0.05, 'sine', 0.4, 0.002); }
+  /** Brzęk filiżanki o spodek. */
+  cup() { if (!this.ctx) return; const t = this.ctx.currentTime + 0.7; for (const [q, f, v] of [[0, 3150, 0.03], [0.07, 4300, 0.018], [0.34, 2900, 0.014]]) this.tone(f, t + q, 0.28, v, 'sine', 0.35, 0.001); }
   flutter() { if (this.ctx) for (let i = 0; i < 7; i++) setTimeout(() => this.ctx && this.tick(900 + Math.random() * 500, 0.22, 0.06), i * 55); }
 
   update(h: Hear, hour: number, minute: number) {

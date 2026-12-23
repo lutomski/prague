@@ -7,7 +7,8 @@ import type { Terrain } from './terrain.ts';
 
 /** Zasięg latarni w metrach. */
 export const REACH = 19;
-export interface Lamp { x: number; y: number; z: number }
+/** p: siła względem zwykłej latarni. */
+export interface Lamp { x: number; y: number; z: number; p?: number }
 export interface Area { x0: number; z0: number; w: number; h: number }
 const HEAD = 4.2, LOW = -10, SPAN = 150;
 const level = (y: number) => Math.max(0, Math.min(255, Math.round(((y - LOW) / SPAN) * 255)));
@@ -23,10 +24,10 @@ export function castLamps(lamps: Lamp[], a: Area, wall: (x: number, z: number) =
     const lx = l.x - a.x0, lz = l.z - a.z0;
     for (let j = Math.max(0, Math.floor(lz - REACH)); j < Math.min(a.h, lz + REACH); j++) for (let i = Math.max(0, Math.floor(lx - REACH)); i < Math.min(a.w, lx + REACH); i++) {
       const ox = lx - i - 0.5, oz = lz - j - 0.5, d = Math.hypot(ox, oz); if (d >= REACH) continue;
-      const k = j * a.w + i, f = (1 - (d / REACH) ** 2) ** 2, w = f * (HEAD ** 3 / (d * d + HEAD * HEAD) ** 1.5); ys[k] += l.y * f; yw[k] += f;
+      const k = j * a.w + i, f = (1 - (d / REACH) ** 2) ** 2, w = f * (HEAD ** 3 / (d * d + HEAD * HEAD) ** 1.5); ys[k] += l.y * f; yw[k] += f; const v = w * (l.p ?? 1);
       if (full(i, j)) continue;
       let free = true; for (let s = 1; s < d - 1 && free; s++) free = !full(Math.floor(i + 0.5 + (ox / d) * s), Math.floor(j + 0.5 + (oz / d) * s));
-      if (free) { sum[k] += w; dx[k] += ox * w; dz[k] += oz * w; }
+      if (free) { sum[k] += v; dx[k] += ox * v; dz[k] += oz * v; }
     }
   }
   const out = new Uint8Array(n * 4);
@@ -95,7 +96,7 @@ export function lampLit(sh: { uniforms: Record<string, unknown>; fragmentShader:
 
 /** Punkty świetlne wszystkich latarni: z daleka widać samo światło, z bliska świeci klosz. */
 export function lampPoints(lamps: Lamp[]): { object: THREE.Points; set(k: number, ratio: number): void } {
-  const g = new THREE.BufferGeometry().setFromPoints(lamps.map((l) => new THREE.Vector3(l.x, l.y - 0.25, l.z)));
+  const g = new THREE.BufferGeometry().setFromPoints(lamps.filter((l) => !l.p).map((l) => new THREE.Vector3(l.x, l.y - 0.25, l.z)));
   const m = new THREE.ShaderMaterial({
     // Bez `transparent`: n8ao przy przezroczystych obiektach rysuje scenę dodatkowe razy.
     transparent: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uK: { value: 0 }, uPx: { value: 1 } },
