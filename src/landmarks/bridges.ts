@@ -50,6 +50,8 @@ export function createBridges(city: CityData, decks: Deck[], mat: Materials): TH
     const spans = bridgeSpans(d, city);
     let area = 0; d.ring.forEach((p, i) => { const q = d.ring[(i + 1) % d.ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
     const half = Math.min(old ? 4.9 : 99, Math.abs(area) / 2 / d.length / 2);
+    // Mapa poszerza pomost co kilka metrów: łuk sięga wtedy do prawdziwej krawędzi, a nie kończy się ścianą.
+    const reach = (s: number, side: number) => { const o = d.at(s); let w = 2; while (w < 7.4 && d.contains(o.p[0] - o.d[1] * (w + 0.05) * side, o.p[1] + o.d[0] * (w + 0.05) * side)) w += 0.05; return big ? w : half; };
     const under = (s: number) => {
       const sp = spans.find(([a, b]) => s > a && s < b);
       if (!sp) return -3;
@@ -76,7 +78,7 @@ export function createBridges(city: CityData, decks: Deck[], mat: Materials): TH
       for (let k = 0; k < n; k++) {
         const f = (u: number): P2 => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u], a = f(k / n), b = f((k + 1) / n), sa = d.along(...a), sb = d.along(...b), ya = d.height(sa), yb = d.height(sb);
         const out = (v: P2) => { const o = d.at(d.along(...v)); return Math.abs((v[0] - o.p[0]) * -o.d[1] + (v[1] - o.p[1]) * o.d[0]); };
-        const bay = old && Math.max(out(a), out(b)) > half + 0.6, ua = bay ? -3 : Math.min(under(sa), ya - 0.3), ub = bay ? -3 : Math.min(under(sb), yb - 0.3), u0 = (k / n) * L, u1 = ((k + 1) / n) * L;
+        const bay = old && Math.max(out(a), out(b)) > 7.4, ua = bay ? -3 : Math.min(under(sa), ya - 0.3), ub = bay ? -3 : Math.min(under(sb), yb - 0.3), u0 = (k / n) * L, u1 = ((k + 1) / n) * L;
         stone.quad([b[0], ub, b[1]], [a[0], ua, a[1]], [a[0], ya, a[1]], [b[0], yb, b[1]], c, [u1, ub, u0, ua, u0, ya, u1, yb], undefined, [nx, 0, nz]);
         if (end || mid < 1 || mid > d.length - 1) continue;
         const h = big ? 1.05 : 0.95, w = 0.38, I = (v: P2): P2 => [v[0] - nx * w, v[1] - nz * w], ai = I(a), bi = I(b);
@@ -89,9 +91,9 @@ export function createBridges(city: CityData, decks: Deck[], mat: Materials): TH
     });
     // Podniebienia łuków i trójkątne izbice.
     for (const [a, b] of spans) for (let k = 0, n = big ? 22 : 10; k < n; k++) {
-      const s0 = a + ((b - a) * k) / n + 0.001, s1 = a + ((b - a) * (k + 1)) / n - 0.001, p = d.at(s0), q = d.at(s1), y0 = under(s0), y1 = under(s1), P = (o: typeof p, w: number, y: number) => [o.p[0] - o.d[1] * w, y, o.p[1] + o.d[0] * w];
-      stone.quad(P(p, half, y0), P(q, half, y1), P(q, -half, y1), P(p, -half, y0), c, [0, s0, 0, s1, half * 2, s1, half * 2, s0]);
-      stone.quad(P(p, -half, y0), P(q, -half, y1), P(q, half, y1), P(p, half, y0), c, [0, s0, 0, s1, half * 2, s1, half * 2, s0]);
+      const s0 = a + ((b - a) * k) / n + (k ? 0 : 0.001), s1 = a + ((b - a) * (k + 1)) / n - (k === n - 1 ? 0.001 : 0), p = d.at(s0), q = d.at(s1), y0 = under(s0), y1 = under(s1), wl = Math.min(reach(s0, -1), reach(s1, -1)) + 0.06, wr = Math.min(reach(s0, 1), reach(s1, 1)) + 0.06, P = (o: typeof p, w: number, y: number) => [o.p[0] - o.d[1] * w, y, o.p[1] + o.d[0] * w];
+      stone.quad(P(p, wr, y0), P(q, wr, y1), P(q, -wl, y1), P(p, -wl, y0), c, [0, s0, 0, s1, half * 2, s1, half * 2, s0]);
+      stone.quad(P(p, -wl, y0), P(q, -wl, y1), P(q, wr, y1), P(p, wr, y0), c, [0, s0, 0, s1, half * 2, s1, half * 2, s0]);
     }
     if (big) for (let i = 1; i < spans.length; i++) for (const s of [spans[i - 1][1], spans[i][0]]) {
       const o = d.at(s), y = d.height(s) - 0.4, f = s === spans[i][0] ? 1 : -1, P = (w: number, yy: number) => [o.p[0] - o.d[1] * w, yy, o.p[1] + o.d[0] * w];

@@ -7,7 +7,7 @@ się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 
 Kolejka, każdy punkt osobnym PR:
 
-1. Wybór pogody i nowa powierzchnia rzeki (`src/world/weather.ts`, `wetness.ts`, `water.ts`).
+1. Rejs po Wełtawie: linia, przystanie, statek (`src/life/cruise.ts`, `src/life/boat.ts`).
 2. Ludzie: bliskie plany, ubrania do pogody, więcej różnych postaci (`scripts/build-people.py`).
 3. Pora dnia: wybór i sama płynąca doba, noc z latarniami, ruch ludzi i pojazdów zależny od godziny.
 4. Restauracje i kawiarnie z mapy, siadanie na krześle w ogródku.
@@ -16,6 +16,9 @@ Kolejka, każdy punkt osobnym PR:
    ładniejsze zwykłe budynki i ogólna jakość obrazu, przy zachowaniu dużej płynności. Najpierw profil
    klatki, potem decyzja, czy wystarczy Three.js z własnymi shaderami, czy potrzebne WebGPU
    lub inny sposób rysowania.
+7. Menu i ekran startowy od nowa, na samym końcu: trzech niezależnych ekspertów UX proponuje, potem
+   jeden spójny projekt. Ma być estetyczne i nie wyglądać jak szablon wygenerowany przez AI
+   (`index.html`, `src/ui/style.css`, `fillMenu` w `src/main.ts`).
 
 ## Nie blokuje
 
