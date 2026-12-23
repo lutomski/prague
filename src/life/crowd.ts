@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import { seen } from '../world/parts.ts';
 import type { View } from '../world/parts.ts';
+import { HAND, HEAD, NECK, Wear, bagAt, blend, measure } from './wear.ts';
+import type { Fit, Span } from './wear.ts';
 
 /** Rysuje setki animowanych postaci: pozy kości leżą w teksturze, skórowanie liczy karta graficzna. */
 interface Lod { n: number; i: number; pos: number; nor: number; uv: number; si: number; sw: number; idx: number }
-interface Person { name: string; bones: number; frames: number; mats: number; height: number; clips: Record<string, number[]>; /** punkt chwytu parasola w układzie postaci */ grip: number[]; /** letni ubiór, nie na śnieg */ light?: boolean; /** telefon w dłoni: macierze 3x4 na klatkę klipu */ held?: Record<string, number>; lods: Lod[] }
+export interface Person { name: string; bones: number; frames: number; mats: number; height: number; clips: Record<string, number[]>; /** punkt chwytu parasola w układzie postaci */ grip: number[]; /** letni ubiór, nie na śnieg */ light?: boolean; /** telefon w dłoni: macierze 3x4 na klatkę klipu */ held?: Record<string, number>; lods: Lod[] }
 export type Clip = 'walk' | 'stroll' | 'idle' | 'look' | 'sit' | 'brolly' | 'ride' | 'talk' | 'phone' | 'photo' | 'pick' | 'sit2' | 'play';
-export interface Pose { who: number; x: number; y: number; z: number; yaw: number; lean?: number; clip: Clip; /** klatka w klipie, z ułamkiem */ frame: number; scale: number; shade: number; /** 0..1: jak wysoko ręka podniosła parasol */ raise?: number; /** poprzedni ruch, z którego postać płynnie przechodzi */ from?: { clip: Clip; frame: number }; /** 1..0: ile zostało z poprzedniego ruchu */ fade?: number; /** tusza: szerokość względem wzrostu */ girth?: number }
+export interface Pose { who: number; x: number; y: number; z: number; yaw: number; lean?: number; clip: Clip; /** klatka w klipie, z ułamkiem */ frame: number; scale: number; shade: number; /** 0..1: jak wysoko ręka podniosła parasol */ raise?: number; /** poprzedni ruch, z którego postać płynnie przechodzi */ from?: { clip: Clip; frame: number }; /** 1..0: ile zostało z poprzedniego ruchu */ fade?: number; /** tusza: szerokość względem wzrostu */ girth?: number; /** czapka i szalik */ warm?: boolean; /** torba z zakupami w prawej dłoni */ bag?: boolean; /** stoi wśród widzów Orloja */ watching?: boolean }
 /** Numer koloru ubrania; ten sam podział robi shader. */
 export const TINTS = 6, tintOf = (shade: number) => Math.floor(((shade * 7) % 1) * TINTS);
 /** Zmienia ruch bez przeskoku: stary zanika, gdy nowy narasta. */
 export function change(p: Pose, clip: Clip, frame = 0) { if (p.clip === clip) return; p.from = { clip: p.clip, frame: p.frame }; p.fade = 1; p.clip = clip; p.frame = frame; }
 const CAP = 48, NEAR = 10;
+/** Mają już okrycie głowy. */
+const VEILED = new Set(['Female_Adult_06', 'Female_Child_02']);
 /** Dalej nikt nie jest rysowany; ostatnie metry to płynne zanikanie. */
 export const FAR = 130;
 
@@ -58,7 +62,8 @@ export class Crowd {
   private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly e = new THREE.Euler(0, 0, 0, 'YXZ'); private readonly p = new THREE.Vector3(); private readonly s = new THREE.Vector3();
   private readonly g = new THREE.Matrix4(); private phoneN = 0; private grips: Float32Array | null = null;
   private readonly phones = new THREE.InstancedMesh(new THREE.BoxGeometry(0.074, 0.15, 0.009), new THREE.MeshStandardMaterial({ color: '#15171b', roughness: 0.25, metalness: 0.3 }), 64);
-  private constructor(people: Person[]) { this.people = people; this.phones.frustumCulled = false; this.phones.castShadow = true; this.phones.count = 0; this.object.add(this.phones); }
+  private readonly wear = new Wear(); private readonly poses: Uint16Array[] = []; private readonly fits: Fit[] = [];
+  private constructor(people: Person[]) { this.people = people; this.object.add(this.wear.object); this.phones.frustumCulled = false; this.phones.castShadow = true; this.phones.count = 0; this.object.add(this.phones); }
 
   static async load(url = './people/', progress: (f: number) => void = () => {}): Promise<Crowd> {
     const get = async (f: string) => { const r = await fetch(url + f); if (!r.ok) throw new Error(`Nie udało się wczytać postaci (${r.status})`); return r; };
@@ -67,7 +72,7 @@ export class Crowd {
     let done = 0;
     const maps = await Promise.all(c.people.map(async (p) => { const t = await loader.loadAsync(`${url}${p.name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; progress(++done / c.people.length); return t; }));
     c.people.forEach((p, w) => {
-      const data = unpackPoses(new Uint8Array(bin, p.mats), p.frames, p.bones * 12);
+      const data = unpackPoses(new Uint8Array(bin, p.mats), p.frames, p.bones * 12); c.poses.push(data); c.fits.push(measure(p, bin));
       const bones = new THREE.DataTexture(data, p.bones * 3, p.frames, THREE.RGBAFormat, THREE.HalfFloatType); bones.needsUpdate = true;
       const mat = skinned(new THREE.MeshStandardMaterial({ map: maps[w], alphaTest: 0.45, roughness: 0.78, side: THREE.DoubleSide }), bones);
       const depth = skinned(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), bones);
@@ -89,7 +94,7 @@ export class Crowd {
     return c;
   }
 
-  begin() { this.phoneN = 0; for (const l of this.meshes) for (const m of l) m.n = 0; }
+  begin() { this.phoneN = 0; this.wear.begin(); for (const l of this.meshes) for (const m of l) m.n = 0; }
   draw(o: Pose, eye: View) {
     const d = Math.hypot(o.x - eye.x, o.z - eye.z);
     if (d > FAR || !seen(eye, o.x, o.z, 8)) return;
@@ -104,9 +109,15 @@ export class Crowd {
     } else t.anim.setXYZW(t.n, start + a, start + ((a + 1) % len), f - a, o.shade);
     if (o.from && o.fade) { const [s0, l0] = this.people[o.who].clips[o.from.clip], g = ((o.from.frame % l0) + l0) % l0, b = Math.floor(g), w = o.fade; t.from.setXYZW(t.n, s0 + b, s0 + ((b + 1) % l0), g - b, w * w * (3 - 2 * w)); } else t.from.setXYZW(t.n, 0, 0, 0, 0);
     const held = this.people[o.who].held?.[o.clip]; if (held !== undefined && d < 40 && (o.fade ?? 0) < 0.4) this.phone(held + a);
+    if ((o.warm || o.bag) && d < FAR - 8) this.dress(o, t.anim.array as Float32Array, t.from.array as Float32Array, t.n * 4);
     t.n++;
   }
-  end() { for (const l of this.meshes) for (const m of l) { m.mesh.count = m.n; m.mesh.visible = m.n > 0; if (m.n) { m.mesh.instanceMatrix.needsUpdate = true; m.anim.needsUpdate = true; m.from.needsUpdate = true; } } this.phones.count = this.phoneN; this.phones.visible = this.phoneN > 0; this.phones.instanceMatrix.needsUpdate = true; }
+  private dress(o: Pose, now: Float32Array, from: Float32Array, i: number) {
+    const p = this.people[o.who], poses = this.poses[o.who], fit = this.fits[o.who], a: Span = [now[i], now[i + 1], now[i + 2]], b: Span = [from[i], from[i + 1], from[i + 2]], at = (bone: number) => blend(poses, p.bones, bone, a, b, from[i + 3]);
+    if (o.warm) this.wear.winter(this.m, at(HEAD), at(NECK), fit, o.shade, VEILED.has(p.name));
+    if (o.bag && !/Child/.test(p.name)) { const [s, n] = p.clips.pick, pick = o.clip === 'pick' ? (f: number) => { const q = Math.min(n - 1, Math.floor(f)); return blend(poses, p.bones, HAND, [s + q, s + q, 0], [0, 0, 0], 0); } : null; this.wear.bag(this.m, bagAt(at(HAND), fit.hand, pick, o.frame), o.shade); }
+  }
+  end() { this.wear.end(); for (const l of this.meshes) for (const m of l) { m.mesh.count = m.n; m.mesh.visible = m.n > 0; if (m.n) { m.mesh.instanceMatrix.needsUpdate = true; m.anim.needsUpdate = true; m.from.needsUpdate = true; } } this.phones.count = this.phoneN; this.phones.visible = this.phoneN > 0; this.phones.instanceMatrix.needsUpdate = true; }
   private phone(at: number) { if (this.phoneN >= 64 || !this.grips) return; const e = this.grips, i = at * 12; this.g.set(e[i], e[i + 1], e[i + 2], e[i + 3], e[i + 4], e[i + 5], e[i + 6], e[i + 7], e[i + 8], e[i + 9], e[i + 10], e[i + 11], 0, 0, 0, 1); this.phones.setMatrixAt(this.phoneN++, this.g.premultiply(this.m)); }
   /** Prędkość, przy której stopy w klipie nie ślizgają się po ziemi. */
   pace(who: number, clip: 'walk' | 'stroll'): number { return this.people[who].clips[clip][2]; }

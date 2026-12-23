@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from 'vitest';
 import type { Crowd, Pose } from '../src/life/crowd.ts';
+import type { P2 } from '../src/data/geo.ts';
 import { FAR, tintOf } from '../src/life/crowd.ts';
 import { People } from '../src/life/people.ts';
 import { WalkGraph } from '../src/life/walkGraph.ts';
@@ -65,3 +66,21 @@ test('w śniegu nikt nie chodzi w letnim ubraniu', () => {
   const { people, drawn } = setup(); people.weather(1, 0, 0, true); people.update(0.05, { ...eye, x: -480, z: -150 }, eye, []);
   expect([...drawn.keys()].length).toBeGreaterThan(40); expect([...drawn.keys()].filter((p) => p.who % 5 === 0).length).toBe(0);
 });
+test('w śniegu wszyscy w kadrze mają czapki lub szaliki, a zakładają je tylko niezauważeni', () => {
+  const { people, drawn } = setup(); people.update(0.05, eye, eye, []); expect([...drawn.keys()].some((p) => p.warm)).toBe(false); people.weather(1, 0, 0, true); const was = new Map([...drawn.keys()].map((p) => [p, !!p.warm]));
+  for (let i = 0; i < 600; i++) { people.update(0.05, eye, eye, []); for (const p of drawn.keys()) { if (was.has(p) && was.get(p) !== !!p.warm) expect(visible(p.x, p.z)).toBe(false); was.set(p, !!p.warm); } }
+  const there: View = { ...eye, x: -480, z: -150 }; people.update(0.05, there, there, []); expect([...drawn.keys()].every((p) => p.warm)).toBe(true);
+});
+test('torbę niesie tylko samotny przechodzień bez parasola', () => {
+  const { people, drawn } = setup(); people.weather(1, 1, 1); let bags = 0; for (let i = 0; i < 200; i++) { people.update(0.05, eye, eye, []); for (const p of drawn.keys()) if (p.bag) { bags++; expect(p.raise ?? 0).toBe(0); expect(p.clip).not.toBe('talk'); } } expect(bags).toBeGreaterThan(100);
+});
+test('przed pokazem przechodnie schodzą się pod Orloj, patrzą na zegar i po pokazie odchodzą', () => {
+  const at: P2 = [693.1, -21.7], view: View = { x: 706, z: 4, dx: -0.42, dz: -0.9, cos: Math.cos(1) }, { people, drawn } = setup(); people.update(0.05, view, view, []);
+  const close = () => [...drawn.keys()].filter((p) => p.watching && Math.hypot(p.x - at[0], p.z - at[1]) < 22); expect(close()).toHaveLength(0);
+  let old = new Map(drawn), jumps = 0; const run = (n: number) => { for (let i = 0; i < n; i++) { people.update(0.05, view, view, []); for (const [p, [x, z]] of drawn) { const o = old.get(p); if (o && Math.hypot(o[0] - x, o[1] - z) > 0.45 && Math.hypot(x - view.x, z - view.z) < FAR - 1 && seen(view, x, z, 8)) jumps++; } old = new Map(drawn); } };
+  people.gather = { at, face: [0.41, 0.91] }; run(900); const crowd = close(); expect(crowd.length).toBeGreaterThan(8);
+  // Kto właśnie doszedł, może się jeszcze obracać.
+  expect(crowd.filter((p) => Math.cos(Math.atan2(at[0] - p.x, at[1] - p.z) - p.yaw) > 0.9).length / crowd.length).toBeGreaterThan(0.8);
+  for (const p of crowd) { for (const q of crowd) if (q !== p) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(0.45); }
+  people.gather = null; run(900); expect(close()).toHaveLength(0); expect(jumps).toBe(0);
+}, 20000);
