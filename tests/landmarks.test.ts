@@ -3,7 +3,7 @@ import { city } from './helpers.ts';
 import { Terrain } from '../src/world/terrain.ts';
 import { createDecks } from '../src/world/decks.ts';
 import { bridgeSpans, bridgeStatues } from '../src/landmarks/bridges.ts';
-import { clockAngles, pragueTime } from '../src/landmarks/orloj.ts';
+import { clockAngles, pragueTime, withoutSummerTime } from '../src/landmarks/orloj.ts';
 
 const deck = createDecks(city, new Terrain(city.terrain)).find((d) => d.name === 'Karlův most')!;
 test('most Karola ma 16 przęseł i 30 grup posągów stojących przy balustradzie', () => {
@@ -29,4 +29,7 @@ test('balustrada mostu Karola biegnie prosto, bez wchodzenia na izbice filarów'
   }
   // Bez uskoków w poprzek pomostu, przez które było widać rzekę.
   deck.ring.forEach((p, i) => { const q = deck.ring[(i + 1) % deck.ring.length], s = deck.along(...p); if (s < 26 || s > 455 || (s > 95 && s < 145)) return; expect(Math.abs(deck.along(...q) - s), `s=${s.toFixed(0)}`).toBeGreaterThan(0.8); });
+});
+test('Orloj nie zna czasu letniego: o 13:00 złota ręka stoi na górnej XII', () => {
+  expect(clockAngles(withoutSummerTime({ h: 13, m: 0, s: 0 })).hand).toBeCloseTo(0); expect(withoutSummerTime({ h: 0, m: 20, s: 5 })).toEqual({ h: 23, m: 20, s: 5 });
 });

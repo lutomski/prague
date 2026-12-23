@@ -9,6 +9,8 @@ export function pragueTime(d = new Date()): Clock {
   const p = Object.fromEntries(FORMAT.formatToParts(d).map((x) => [x.type, Number(x.value)]));
   return { h: p.hour, m: p.minute, s: p.second };
 }
+/** Orloja nie przestawia się na czas letni, a w grze zawsze jest lato. */
+export const withoutSummerTime = (t: Clock): Clock => ({ ...t, h: (t.h + 23) % 24 });
 /** Złota ręka okrąża tarczę raz na dobę; XII w południe jest u góry. Kąt dodatni to obrót w lewo. */
 export function clockAngles(t: Clock): { hand: number; zodiac: number } {
   const day = (t.h + t.m / 60 + t.s / 3600) / 24, hand = -(day - 0.5) * Math.PI * 2;
@@ -90,5 +92,5 @@ export function createOrloj(mat: Materials): { object: THREE.Group; update(t: Cl
   hand.add(new THREE.Mesh(merge([box(0.035, 1.62, 0.025, '#ffffff', 0, -0.32, 0), part(new THREE.SphereGeometry(0.075, 10, 8), '#ffffff', { p: [0, 1.3, 0], s: [1, 1.4, 0.4] }), ...[-0.05, 0, 0.05].map((x) => box(0.02, 0.13, 0.02, '#ffffff', x, 1.36, 0)), part(new THREE.SphereGeometry(0.1, 14, 10), '#ffffff', { p: [0, 0.86, 0.03], s: [1, 1, 0.5] }), ...Array.from({ length: 16 }, (_, i) => part(new THREE.ConeGeometry(0.022, i % 2 ? 0.11 : 0.16, 4), '#ffffff', { p: [Math.sin((i / 16) * 6.283) * 0.16, 0.86 + Math.cos((i / 16) * 6.283) * 0.16, 0.03], r: [0, 0, -(i / 16) * 6.283] })), part(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 14), '#ffffff', { r: [Math.PI / 2, 0, 0] })]), gold));
   moon.add(new THREE.Mesh(merge([box(0.025, 1.0, 0.02, '#2c2e33', 0, -0.1, 0), part(new THREE.SphereGeometry(0.085, 14, 10, 0, Math.PI), '#e8e4d6', { p: [0, 0.8, 0.03] }), part(new THREE.SphereGeometry(0.085, 14, 10, Math.PI, Math.PI), '#17181c', { p: [0, 0.8, 0.03] })]), plain));
   o.add(arm, moon, hand); o.scale.setScalar(1.3);
-  return { object: o, update(t: Clock) { const a = clockAngles(t); hand.rotation.z = a.hand; arm.rotation.z = a.zodiac; moon.rotation.z = a.hand * 0.966 + 2.1; } };
+  return { object: o, update(t: Clock) { const a = clockAngles(withoutSummerTime(t)); hand.rotation.z = a.hand; arm.rotation.z = a.zodiac; moon.rotation.z = a.hand * 0.966 + 2.1; } };
 }

@@ -124,7 +124,7 @@ for (const e of core) {
 }
 // Przejazdy pod wieżami mostowymi: pełna bryła zaczyna się nad bramą.
 const ground = new Terrain(terrain);
-const MIN_FIX: Record<number, number> = { 93479848: 9, 389652949: 9, 460016965: 7 };
+const MIN_FIX: Record<number, number> = { 93479848: 9, 460016965: 7 };
 // Podcień Orloja z daszkiem: w jego miejscu stoi osobny model zegara.
 // Tak samo kolumna Mariacka, rozpisana w mapie na dziesięć klocków.
 const SKIP = new Set([481986568, 482235438, ...Array.from({ length: 10 }, (_, i) => 815041616 + i)]);
@@ -281,7 +281,7 @@ for (const e of core) {
   }
   if (t.railway === 'tram') { if (t.tunnel !== 'yes') trams.push(flat(pts(e.geometry))); continue; }
   if (t.man_made === 'bridge') { const r = cleanRing(pts(e.geometry)); if (r) bridges.push({ id: e.id, n: t.name ?? '', o: flat(r) }); continue; }
-  if (t.barrier && e.geometry) { if (t.barrier !== 'wall' || (num(t.height) ?? 2) > 0.5) walls.push({ p: flat(pts(e.geometry)), h: Math.min(12, num(t.height) ?? (t.barrier === 'city_wall' ? 6 : 2.2)) }); continue; }
+  if (t.barrier && e.geometry) { if (/wall/.test(t.barrier) && (t.barrier !== 'wall' || (num(t.height) ?? 2) > 0.5)) walls.push({ p: flat(pts(e.geometry)), h: Math.min(12, num(t.height) ?? (t.barrier === 'city_wall' ? 6 : 2.2)) }); continue; }
   if (t.leisure === 'outdoor_seating') { const [x, z] = centroid(pts(e.geometry)); points.push({ k: 'seating', x: +x.toFixed(1), z: +z.toFixed(1) }); continue; }
   if (t.amenity === 'fountain') { const [x, z] = centroid(pts(e.geometry)); points.push({ k: 'fountain', x: +x.toFixed(1), z: +z.toFixed(1), ...(t.name && { n: t.name }) }); continue; }
   const green = /park|garden|playground/.test(t.leisure ?? '') ? 'park' : /grass|meadow|flowerbed|vineyard|orchard/.test(t.landuse ?? '') || /scrub|grassland/.test(t.natural ?? '') ? 'grass' : t.landuse === 'forest' || t.natural === 'wood' ? 'wood' : '';
@@ -295,7 +295,7 @@ for (const e of core) {
     if ((num(t.layer) ?? 0) >= 0 && !t.indoor) for (const p of polys(e)) plazas.push({ k: /footway|pedestrian|path/.test(t.highway ?? t['area:highway']) ? 'ped' : 'road', o: flat(p.outer), ...(p.holes.length && { h: p.holes.map(flat) }) });
     continue;
   }
-  if (!t.highway || /corridor|elevator|platform|construction|proposed/.test(t.highway) || t.indoor || (num(t.layer) ?? 0) < 0 || (t.tunnel && t.tunnel !== 'building_passage')) continue;
+  if (!t.highway || /corridor|elevator|platform|construction|proposed/.test(t.highway) || t.indoor || (num(t.layer) ?? 0) < 0 && t.tunnel !== 'building_passage' || (t.tunnel && t.tunnel !== 'building_passage')) continue;
   const veh = VEH[t.highway];
   const k: Road['k'] = t.highway === 'steps' ? 'steps' : veh ? 'road' : t.highway === 'pedestrian' ? 'ped' : 'foot';
   const p = pts(e.geometry);

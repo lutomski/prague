@@ -23,6 +23,7 @@ npm run build    # production site in dist/
 | `Shift` | go faster |
 | `E` | get on or off a bike, tram or river boat, sit down or stand up |
 | `B` | bicycle bell |
+| `H` | read the story of the place you are looking at |
 | `T` | walk by itself |
 | `C` | third-person view |
 | `P` | take a photo |

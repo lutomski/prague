@@ -7,14 +7,20 @@ się sama po scaleniu do `main`). Projekt i plan: `docs/superpowers/`.
 
 Kolejka, każdy punkt osobnym PR:
 
-1. Wirtualny spacer po Pradze jako całość, po wszystkich punktach wyżej. Dwa zespoły ekspertów:
-   - znawcy Pragi: co warto zobaczyć i pokazać, jakie historie i ciekawostki, co jest błędnie odwzorowane;
-   - zespół produktowy (UX, grafika, produkt): wybiera, projektuje i ustala kolejność, konsultuje się
-     ze znawcami Pragi.
-   Użytkownik dał wolną rękę: decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
-   Fakty o miejscach sprawdzać w źródłach. Wynik: spisany projekt w `docs/`, potem osobne PR.
+1. Wirtualny spacer po Pradze. Decyzje i pakiety: `docs/virtual-walk-design.md`, badania: `docs/research/`.
+   Zrobione: historie przy miejscach (pakiet 1). Dalej po kolei:
+   - ślady w bruku i na murze: Ściana Lennona, 28 krzyży, południk, dwie tarcze zegara katedry;
+   - jedna trasa „Od Orloja pod Ścianę Lennona”;
+   - pełna godzina pod Orlojem;
+   - wschodnia strona Rynku;
+   - trzy rzeźby mostu.
+   Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
 ## Nie blokuje
+
+- **Historie** (`src/story/`, `src/ui/tale.ts`): miejsce, zasięg i cel wzroku każdej są ustawione ręcznie, a test
+  pilnuje, że cel widać i że da się tam dojść. W grze zawsze jest lato, więc Orloj zawsze pokazuje godzinę mniej.
+  Wieża ratusza ma zwykłe zegary; z miejsca historii trzeba spojrzeć wyżej.
 
 - **Menu** (`src/ui/menu.ts`, `src/ui/smalt.css`, projekt w `docs/menu-design.md`): pod mapą jest wolne miejsce na
   historie miejsc. `Esc` nie zawsze może przejąć kursor (ograniczenie przeglądarki), dlatego mysz rozgląda się

@@ -83,3 +83,10 @@ test('żaden dom nie zapada się okapem pod ulicę po wyższej stronie', () => {
   const sunk = city.buildings.filter((b) => b.b === 0 && b.k === 'house' && b.e > 3).filter((b) => { const h = unpack(b.o).map(([x, z]) => t.heightAt(x, z)); return Math.min(...h) + b.e < Math.max(...h) + 2.4; });
   expect(sunk.map((b) => `${b.id} e${b.e}`)).toEqual([]);
 });
+test('wyższa wieża małostrańska stoi na ziemi, a droga prowadzi obok niej przez bramę', () => {
+  expect(city.buildings.find((b) => b.id === 389652949)!.b).toBe(0);
+  expect(city.buildings.filter((b) => b.b < 3 && pointInRing(-296, -47.5, unpack(b.o))).map((b) => b.id)).toEqual([]);
+});
+test('krawężnik na Malostranskim náměstí nie jest murem', () => {
+  const near = city.walls.filter((w) => unpack(w.p).some((p) => Math.hypot(p[0] + 466, p[1] + 150) < 12)); expect(near).toHaveLength(0);
+});
