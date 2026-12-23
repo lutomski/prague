@@ -3,6 +3,7 @@ import { pointInRing, unpack } from '../data/geo.ts';
 import type { P2 } from '../data/geo.ts';
 import type { Terrain } from '../world/terrain.ts';
 import type { Deck } from '../world/decks.ts';
+import { PASSAGES, doorway, inPassage, passageFloor, sides } from '../world/passages.ts';
 
 const CELL = 8, STEP_UP = 1.3;
 /** Granice spaceru: dalej miasto jest tylko tłem. */
@@ -24,8 +25,14 @@ export class CollisionWorld {
     if (!city) return;
     for (const b of city.buildings) {
       if (b.b > 2.6 || b.k === 'roof' || b.e < 0.6) continue;
-      const ring = unpack(b.o), holes = (b.h ?? []).map(unpack), base = terrain.baseUnder(ring), y0 = base - 6, y1 = base + b.e;
-      for (const r of [ring, ...holes]) r.forEach((p, i) => this.addWall(p, r[(i + 1) % r.length], y0, y1));
+      const ring = unpack(b.o), holes = (b.h ?? []).map(unpack), base = terrain.baseUnder(ring), y0 = base - 6;
+      // Niski dom na skarpie sięga dachem poniżej ulicy; bryła musi zasłaniać także najwyższy grunt pod sobą.
+      const y1 = Math.max(base + b.e, ...ring.map((p) => terrain.heightAt(...p) + 2));
+      for (const r of [ring, ...holes]) r.forEach((p, i) => {
+        const q = r[(i + 1) % r.length], d = doorway(b.id, p, q, terrain), at = (u: number): P2 => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; if (!d) { this.addWall(p, q, y0, y1); return; }
+        if (d.u0 > 0.01) this.addWall(p, at(d.u0), y0, y1); if (d.u1 < 0.99) this.addWall(at(d.u1), q, y0, y1);
+      });
+      for (const p of PASSAGES) if (p.building === b.id) for (const [a, c] of sides(p)) this.addWall(a, c, y0, y1);
       const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]), block = { ring, holes, y0, y1 };
       for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.max(...xs) / CELL; i++) for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.max(...zs) / CELL; j++) this.put(this.blocks, i, j, block);
     }
@@ -63,12 +70,13 @@ export class CollisionWorld {
   }
   groundAt(x: number, z: number, y: number): number {
     const d = this.deckAt(x, z, y);
-    return d ? d.heightAt(x, z) : this.terrain.heightAt(x, z);
+    return d ? d.heightAt(x, z) : passageFloor(x, z, this.terrain) ?? this.terrain.heightAt(x, z);
   }
   inRiver(x: number, z: number): boolean { return this.river.some((r) => pointInRing(x, z, r.outer) && !r.holes.some((h) => pointInRing(x, z, h))); }
 
   /** Czy punkt leży wewnątrz budynku. */
   solid(x: number, z: number, y: number): boolean {
+    if (inPassage(x, z, y, this.terrain)) return false;
     for (const b of this.blocks.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if (y > b.y0 && y < b.y1 - 0.4 && pointInRing(x, z, b.ring) && !b.holes.some((h) => pointInRing(x, z, h))) return true;
     return false;
   }

@@ -3,6 +3,7 @@ import { unpack } from '../data/geo.ts';
 import type { P2 } from '../data/geo.ts';
 import { BOUNDS } from '../physics/collision.ts';
 import type { CollisionWorld } from '../physics/collision.ts';
+import { PASSAGE_ROADS } from '../world/passages.ts';
 
 export interface Node { x: number; z: number; y: number; edges: number[] }
 export interface Edge { a: number; b: number; len: number; kind: string; /** wolna szerokość w każdą stronę od osi */ clear: number }
@@ -31,7 +32,7 @@ export class WalkGraph {
       if (!off && Math.abs(y - b.y) > 0.8) return false; // z ziemi nie wchodzi się prosto na pomost
       return world.clearLine([a.x + nx * off, a.z + nz * off], [b.x + nx * off, b.z + nz * off], a.y + 0.2);
     };
-    for (const r of city.roads) {
+    for (const r of [...city.roads, ...PASSAGE_ROADS]) {
       // Krótkie odcinki, żeby wysokość między węzłami szła za łukiem mostu.
       const pts = unpack(r.p).flatMap((p, i, l): P2[] => { const q = l[i + 1]; if (!q) return [p]; const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 14) || 1; return Array.from({ length: n }, (_, k): P2 => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); });
       for (let i = 0; i + 1 < pts.length; i++) {
