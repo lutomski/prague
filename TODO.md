@@ -12,11 +12,13 @@ Kolejka, każdy punkt osobnym PR:
    trasa „Od Orloja pod Ścianę Lennona” (pakiet 3), pełna godzina pod Orlojem (pakiet 4),
    wschodnia strona Rynku (pakiet 5), trzy rzeźby mostu (pakiet 6),
    wszystkie pozostałe posągi mostu. Dalej po kolei:
-   - św. Salwator, kopuła św. Mikołaja, Karol IV, pomnik Husa, Złota Brama, kielich na fasadzie Týna.
+   - św. Salwator, kopuła św. Mikołaja, Złota Brama, kielich na fasadzie Týna.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
 ## Nie blokuje
 
+- **Pomniki na placach** (`src/landmarks/monuments.ts`, te same skrypty co posągi mostu): Hus, Karol IV i figury Kolumny
+  Mariackiej według zdjęć. Postacie, twarze i napisy uproszczone. Po zmianie rzeźb: `build-saints.py`, potem `pack-saints.ts`.
 - **Posągi mostu** (`scripts/build-saints.py`, `scripts/clay.py`, `src/landmarks/bridgeSaints.ts`): 28 grup skomponowanych
   według zdjęć, ale pozy, twarze i atrybuty są uproszczone, a napisów i płaskorzeźb na cokołach nie ma. Po zmianie:
   Blender (`-- --part 0/5` do `4/5` równolegle), potem `node scripts/pack-saints.ts`. Podgląd: `--only ivo --preview katalog`.

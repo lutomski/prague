@@ -11,14 +11,15 @@ export const SAINTS = {
   krystof: /Kryštof/, mikulas: /Mikuláš/, vaclav: /^svatý Václav$/, barbora: /Barbora/, xaver: /Xaverský/, ivo: /Ivo$/, josef: /Josef/, pieta: /Pieta/,
 } as const;
 type Key = keyof typeof SAINTS;
-type Kind = 'stone' | 'base' | 'gold' | 'far';
-export type Models = Record<Key, Partial<Record<Kind, THREE.BufferGeometry>>>;
+export type Kind = 'stone' | 'base' | 'gold' | 'far';
+export type Shapes<K extends string> = Record<K, Partial<Record<Kind, THREE.BufferGeometry>>>;
+export type Models = Shapes<Key>;
 export interface SaintSite { key: Key; x: number; y: number; z: number; yaw: number; /** Połowa szerokości i głębokości cokołu. */ w: number; d: number }
 
 /** Plik z `scripts/pack-saints.ts`: nagłówek z przesunięciami i skalą, potem liczby 16-bitowe. */
-export function decodeSaints(buf: ArrayBuffer): Models {
-  const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as Record<Key, Partial<Record<Kind, number[]>>>, out = {} as Models;
-  for (const key of Object.keys(head) as Key[]) {
+export function decodeSaints<K extends string = Key>(buf: ArrayBuffer): Shapes<K> {
+  const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as Record<K, Partial<Record<Kind, number[]>>>, out = {} as Shapes<K>;
+  for (const key of Object.keys(head) as K[]) {
     out[key] = {};
     for (const [kind, [at, np, ni, ...f]] of Object.entries(head[key]) as [Kind, number[]][]) {
       const q = new Uint16Array(buf, 4 + n + at, np), p = new Float32Array(np), g = new THREE.BufferGeometry(); for (let i = 0; i < np; i++) p[i] = f[i % 3] + q[i] * f[3 + (i % 3)];
@@ -45,8 +46,8 @@ export function saintPosts(sites: SaintSite[]): { x: number; z: number; r: numbe
 /** Odcień kamienia: większość to poczerniały piaskowiec, kilka grup jest jasnych. */
 const TONE: Partial<Record<Key, string>> = { benicius: '#b9b3a6', luitgarda: '#a89a82', borgia: '#b3a27f', anna: '#ad9a77', matha: '#9c8b6e', ivo: '#a08f70', kosma: '#9a8b70', mikulas: '#97805f', juda: '#8f7b5e', ludmila: '#a09584', cyril: '#94876f' };
 /** Deszcz zmywa wypukłości do jasnego kamienia, a w zagłębieniach fałd zostaje czerń. */
-function weather(g: THREE.BufferGeometry, tone: string, seed: number) {
-  const p = g.getAttribute('position'), n = g.getAttribute('normal'), I = g.index!, c = new Float32Array(p.count * 3), pale = new THREE.Color(tone), dark = new THREE.Color(tone).lerp(new THREE.Color('#1f1c1a'), 0.8), q = new THREE.Color();
+export function weather(g: THREE.BufferGeometry, tone: string, seed: number, soot = '#1f1c1a') {
+  const p = g.getAttribute('position'), n = g.getAttribute('normal'), I = g.index!, c = new Float32Array(p.count * 3), pale = new THREE.Color(tone), dark = new THREE.Color(tone).lerp(new THREE.Color(soot), 0.8), q = new THREE.Color();
   // Wklęsłość: o ile sąsiedzi leżą przed wierzchołkiem, wzdłuż jego normalnej.
   const deep = new Float32Array(p.count), cnt = new Float32Array(p.count), v = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)];
   for (let k = 0; k < I.count; k += 3) for (let e = 0; e < 3; e++) { const a = I.getX(k + e), b = I.getX(k + ((e + 1) % 3)), A = v(a), B = v(b), d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(...d) || 1; deep[a] += (d[0] * n.getX(a) + d[1] * n.getY(a) + d[2] * n.getZ(a)) / L; deep[b] -= (d[0] * n.getX(b) + d[1] * n.getY(b) + d[2] * n.getZ(b)) / L; cnt[a]++; cnt[b]++; }
@@ -73,8 +74,8 @@ diffuseColor.rgb *= mix(0.72, 1.28, gFine) * mix(0.62, 1.3, gStain);`)
   m.customProgramCacheKey = () => 'grain'; return m;
 }
 /** Cokół dostaje tę samą teksturę kamienia co mury, w metrach. */
-function dress(g: THREE.BufferGeometry, tone: string) {
-  const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = new Float32Array(p.count * 2), c = new Float32Array(p.count * 3), q = new THREE.Color(tone).lerp(new THREE.Color('#8d877c'), 0.45);
+export function dress(g: THREE.BufferGeometry, tone: string, mix = 0.45) {
+  const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = new Float32Array(p.count * 2), c = new Float32Array(p.count * 3), q = new THREE.Color(tone).lerp(new THREE.Color('#8d877c'), mix);
   for (let i = 0; i < p.count; i++) { const a = Math.abs(n.getX(i)), b = Math.abs(n.getY(i)), d = Math.abs(n.getZ(i)); uv.set(b > a && b > d ? [p.getX(i), p.getZ(i)] : a > d ? [p.getZ(i), p.getY(i)] : [p.getX(i), p.getY(i)], i * 2); c.set([q.r, q.g, q.b], i * 3); }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
 }

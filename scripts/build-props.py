@@ -1,7 +1,7 @@
 """Blender: uproszczone rekwizyty Poly Haven -> public/props/*.glb"""
 import bpy, os, sys, glob
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = ROOT + '/public/props/'; os.makedirs(OUT, exist_ok=True)
-for name, target, size in (('street_lamp_01', 1500, 512), ('street_lamp_02', 1400, 512), ('outdoor_table_chair_set_01', 2600, 512), ('gothic_statue', 12000, 1024), ('modular_street_seating', 2200, 512), ('potted_plant_04', 1500, 512)):
+for name, target, size in (('street_lamp_01', 1500, 512), ('street_lamp_02', 1400, 512), ('outdoor_table_chair_set_01', 2600, 512), ('modular_street_seating', 2200, 512), ('potted_plant_04', 1500, 512)):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=f'{ROOT}/.cache/assets/models/{name}/{name}.gltf')
     ms = [o for o in bpy.data.objects if o.type == 'MESH']; total = sum(len(o.data.polygons) for o in ms)
