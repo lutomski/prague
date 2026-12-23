@@ -3,6 +3,7 @@ import { Sound } from './audio/engine.ts';
 import { loadCity } from './data/geo.ts';
 import type { P2 } from './data/geo.ts';
 import { createBridges } from './landmarks/bridges.ts';
+import { createDetails } from './landmarks/details.ts';
 import { createPetrin } from './landmarks/petrin.ts';
 import { createOrloj, pragueTime } from './landmarks/orloj.ts';
 import { RidingBike, bikeMaterial } from './life/bike.ts';
@@ -69,7 +70,7 @@ async function main() {
   const sky = new Sky(tex.sky, QUALITY[quality].shadow, 1100);
   const fog = (scene.fog = new THREE.FogExp2(0xffffff, 0)), air = approach(WEATHERS[weather]), fall = new Precipitation();
   const buildings = createBuildings(city, terrain, mat);
-  scene.add(sky.dome, sky.light, sky.fill, buildings.object);
+  const details = createDetails(city, buildings.bases, mat); scene.add(sky.dome, sky.light, sky.fill, buildings.object, details.object);
   await status('Układam kostkę i napełniam Wełtawę…', 0.65);
   const water = createWater(city, terrain, 1024), trees = createVegetation(city, terrain, tex);
   scene.add(createGround(city, terrain, mat, tex), water.object, trees.object, createBridges(city, decks, mat), createPetrin(terrain, mat));
@@ -240,7 +241,7 @@ async function main() {
     busker.frame += dt * 4; busker.yaw += Math.sin(total * 1.7) * dt * 0.05;
     people.update(dt, seenBy, p, extra); river.update(dt, life.walkers > 0.5 && scenery.lamps < 0.5, away); pigeons.update(dt, p, scenery.lamps < 0.6, away); if (pigeons.scared) sound.flutter();
     props.update(seenBy); buildings.update(eye, 130); water.update(total); trees.update(total, eye);
-    if ((clockT -= dt) < 0) { clockT = 1; orloj.update(now24()); $('clock').textContent = `${now24().h}:${String(now24().m).padStart(2, '0')}`; }
+    if ((clockT -= dt) < 0) { clockT = 1; orloj.update(now24()); details.update(now24()); $('clock').textContent = `${now24().h}:${String(now24().m).padStart(2, '0')}`; }
     if (playing && (mapT -= dt) < 0) {
       mapT = 0.066; map.draw(p.x, p.z, p.yaw, props.bikes);
       const b = riding || voyage.active || sitting.active || tram.active ? null : nearBike(), chair = b || p.speed > 2.4 ? null : nearSeat(), sea = riding || sitting.active ? null : tram.active ? tramHint() : boatHint() ?? (voyage.active || auto.active ? null : tramHint()); if (sitting.settled) satFor += 0.066; else satFor = 0;

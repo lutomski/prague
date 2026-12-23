@@ -3,12 +3,14 @@ import type { Building, CityData } from '../data/types.ts';
 import { area, pointInRing, rng, unpack } from '../data/geo.ts';
 import type { P2 } from '../data/geo.ts';
 import type { Terrain } from './terrain.ts';
+import { buildGable, facet, gableFor } from './gables.ts';
+import { SCULPTED } from '../landmarks/details.ts';
 import type { Materials } from './materials.ts';
 import { MeshBuilder, Tiles } from './builder.ts';
 import { buildRoof, earcut, offsetRing } from './roofs.ts';
 import { L } from './textures.ts';
 
-const PLASTER = ['#e8d3a0', '#efdfb8', '#e3bf86', '#e9c9ab', '#dfa98a', '#d9c7a6', '#cfd4b4', '#e6dccb', '#f0e9da', '#d8b7a4', '#c9d2cf', '#e7c178', '#d98f6e', '#ead9c4', '#b9c4a6', '#f1e3c0'].map((c) => new THREE.Color(c));
+const PLASTER = ['#e9c987', '#f0d9a0', '#e3b36a', '#eab996', '#dc9673', '#e0c290', '#ccd0ae', '#ecdcc0', '#f2e8d2', '#e0a894', '#c3d0cb', '#e8b75c', '#d2805c', '#f0d2b0', '#bcc4a2', '#f4dfae', '#e7a9a0', '#dcc88a'].map((c) => new THREE.Color(c));
 const TRIM = ['#efe8d9', '#e6ddca', '#f3eee2', '#ddd2bc'].map((c) => new THREE.Color(c));
 const WHITE = new THREE.Color(1, 1, 1), GOLD = new THREE.Color('#e0b04a');
 const SAND = new THREE.Color('#b9b2a6'), SOOT = new THREE.Color('#8d867c');
@@ -43,7 +45,7 @@ export function baseHeights(city: CityData, terrain: Terrain): Float32Array {
 
 function roofColor(b: Building, r: () => number): { clay: boolean; c: THREE.Color } {
   if (b.rc) {
-    const c = css(b.rc), copper = /copper|green/.test(b.rc);
+    const c = css(b.rc), copper = /copper|green/.test(b.rc) || (c.g > c.r * 1.15 && c.g > c.b);
     if (copper) return { clay: false, c: new THREE.Color('#8fb8a4') };
     if (c.r > c.g * 1.6) return { clay: true, c: new THREE.Color(0.95 + r() * 0.1, 0.9 + r() * 0.12, 0.88) };
     return { clay: false, c: /sand|bisque/.test(b.rc) ? SAND.clone() : new THREE.Color('#5d5f66') };
@@ -88,7 +90,7 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
     const T = tiles.at(ring[0][0], ring[0][1]);
     const party = new Set(b.p ?? []);
     const stoneC = b.wc && /sand|grey|gray|brown|copper/.test(b.wc);
-    const gothic = (b.k === 'church' || b.k === 'tower') && (!b.wc || !!stoneC);
+    const plainWall = SCULPTED.has(b.id), gothic = plainWall || ((b.k === 'church' || b.k === 'tower') && (!b.wc || !!stoneC));
     const tint = gothic ? SAND.clone().lerp(SOOT, r() * 0.8) : b.wc ? muted(css(b.wc)).lerp(WHITE, 0.12) : PLASTER[Math.floor(r() * PLASTER.length)].clone();
     if (!gothic) tint.offsetHSL((r() - 0.5) * 0.015, 0, (r() - 0.5) * 0.04);
     if (b.wc === 'darkgray' || b.wc === 'darkgrey') tint.set('#5b5c60');
@@ -126,7 +128,7 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
             const lower = Math.min(H * 0.25, 3);
             strip(L.stone, y0, y0 + lower, m, Math.max(1, Math.round(lower / 3)));
             const fl = Math.max(1, Math.round((H - lower) / 13));
-            strip(H - lower > 5 && !isParty ? L.gothic : L.stone, y0 + lower, y1, Math.max(1, Math.round(len / 5)), H - lower > 5 ? fl : 1);
+            strip(H - lower > 5 && !isParty && !plainWall ? L.gothic : L.stone, y0 + lower, y1, Math.max(1, Math.round(len / 5)), H - lower > 5 ? fl : 1);
           }
           return;
         }
@@ -164,8 +166,15 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
       } else if (b.k === 'tower' || (gothic && H > 8)) moulding(wallMat, ring, [[0, -0.6], [0.25, -0.35], [0.28, 0], [0, 0.05]], y1, trimC, party);
     }
 
+    // Lizeny na narożnikach fasad.
+    if (!gothic && b.k !== 'roof' && b.k !== 'shed' && b.k !== 'church' && grounded && H > 7) ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length], w = Math.hypot(q[0] - p[0], q[1] - p[1]); if (w < 6 || party.has(i)) return;
+      const d: P2 = [(q[0] - p[0]) / w, (q[1] - p[1]) / w], o: P2 = [d[1], -d[0]], P = (u: number, y: number, e: number) => [p[0] + d[0] * u + o[0] * e, y, p[1] + d[1] * u + o[1] * e], put = T.trim.v.bind(T.trim), lo = y0 + 0.9, hi = y1 - 0.25, e = 0.11, uv = (v: number[]): P2 => [v[0] * d[0] + v[2] * d[1], v[1]];
+      for (const [a, c] of [[0, 0.55], [w - 0.55, w]]) { const Q = (x0: number[], x1: number[], x2: number[], x3: number[], n: number[]) => { facet(put, x0, x1, x2, n, trimC, uv); facet(put, x0, x2, x3, n, trimC, uv); }; Q(P(a, lo, e), P(c, lo, e), P(c, hi, e), P(a, hi, e), [o[0], 0, o[1]]); Q(P(a, lo, 0), P(a, lo, e), P(a, hi, e), P(a, hi, 0), [-d[0], 0, -d[1]]); Q(P(c, lo, 0), P(c, lo, e), P(c, hi, e), P(c, hi, 0), [d[0], 0, d[1]]); }
+    });
+
     // Dach
-    const roof = buildRoof(b), rc = roofColor(b, r), rm = rc.clay ? T.tiles : T.slate;
+    const roof = buildRoof(b), rc = roofColor(b, r), dark = (b.k === 'church' || b.k === 'tower' || b.b > 20) && /gray|grey/.test(b.rc ?? '') && b.r > 4 ? rc.c.set('#33353c') : null, rm = rc.clay ? T.tiles : T.slate;
     for (let i = 0; i < roof.pos.length; i += 3) rm.v([roof.pos[i], roof.pos[i + 1] + base, roof.pos[i + 2]], roof.nor.slice(i, i + 3), roof.uv[(i / 3) * 2], roof.uv[(i / 3) * 2 + 1], rc.c);
     // Szczyt widać z obu stron, więc trójkąty dostają też odwrócone kopie. Współrzędne skanu biegną wzdłuż ściany.
     for (let i = 0; i < roof.gpos.length; i += 9) for (const [order, k] of [[[0, 3, 6], 1], [[0, 6, 3], -1]] as const) for (const v of order) {
@@ -173,7 +182,12 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
       wallMat.v([x, y, z], [nx * k, roof.gnor[i + 1] * k, nz * k], x * nz - z * nx, y, tint);
     }
     if (b.k === 'roof') return;
-    if ((b.s === 'pyramid' && b.r > 6.5) || b.s === 'onion' || (b.s === 'hip' && b.k === 'tower' && b.r > 9)) {
+    if (!gothic && b.k !== 'church' && b.k !== 'shed' && grounded && b.s === 'hip' && !holes.length) {
+      const i = ring.reduce((m, p, j) => { const l = Math.hypot(ring[(j + 1) % ring.length][0] - p[0], ring[(j + 1) % ring.length][1] - p[1]); return !party.has(j) && l > m[1] ? [j, l] : m; }, [-1, 0]);
+      const g = i[0] < 0 ? null : gableFor({ w: i[1], wall: H, roof: b.r, pick: (seed * 7.31) % 1 });
+      if (g) { const p = ring[i[0]], q = ring[(i[0] + 1) % ring.length], d: P2 = [(q[0] - p[0]) / i[1], (q[1] - p[1]) / i[1]], inside = Math.min(area(ring) / i[1], i[1]) / 2; buildGable({ at: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], dir: d, out: [d[1], -d[0]], y: y1, w: i[1] - 0.3, reach: Math.min(inside * 1.05, (g.ridge / b.r) * inside * 1.15), g, wall: T.trim.v.bind(T.trim), tiles: rm.v.bind(rm), tint, trim: trimC, roof: rc.c }); }
+    }
+    if ((b.s === 'pyramid' && (b.r > 6.5 || (dark && b.r > 4.5))) || b.s === 'onion' || (b.s === 'hip' && b.k === 'tower' && b.r > 9)) {
       const tips = b.s === 'hip' ? roof.ridge.filter((p) => p[1] > b.e + b.r - 0.4) : [[ring.reduce((s, p) => s + p[0], 0) / ring.length, b.e + b.r, ring.reduce((s, p) => s + p[1], 0) / ring.length]];
       for (const [x, y, z] of tips) {
         const s = Math.min(1.6, 0.5 + b.r * 0.045);
