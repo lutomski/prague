@@ -281,7 +281,7 @@ for (const e of core) {
   }
   if (t.railway === 'tram') { if (t.tunnel !== 'yes') trams.push(flat(pts(e.geometry))); continue; }
   if (t.man_made === 'bridge') { const r = cleanRing(pts(e.geometry)); if (r) bridges.push({ id: e.id, n: t.name ?? '', o: flat(r) }); continue; }
-  if (t.barrier && e.geometry) { if (/wall/.test(t.barrier) && (t.barrier !== 'wall' || (num(t.height) ?? 2) > 0.5)) walls.push({ p: flat(pts(e.geometry)), h: Math.min(12, num(t.height) ?? (t.barrier === 'city_wall' ? 6 : 2.2)) }); continue; }
+  if (t.barrier && e.geometry) { if (/wall/.test(t.barrier) && (t.barrier !== 'wall' || (num(t.height) ?? 2) > 0.5)) walls.push({ p: flat(pts(e.geometry)), h: t.name === 'Lennonova zeď' ? 3 : Math.min(12, num(t.height) ?? (t.barrier === 'city_wall' ? 6 : 2.2)), ...(t.name && { n: t.name }) }); continue; }
   if (t.leisure === 'outdoor_seating') { const [x, z] = centroid(pts(e.geometry)); points.push({ k: 'seating', x: +x.toFixed(1), z: +z.toFixed(1) }); continue; }
   if (t.amenity === 'fountain') { const [x, z] = centroid(pts(e.geometry)); points.push({ k: 'fountain', x: +x.toFixed(1), z: +z.toFixed(1), ...(t.name && { n: t.name }) }); continue; }
   const green = /park|garden|playground/.test(t.leisure ?? '') ? 'park' : /grass|meadow|flowerbed|vineyard|orchard/.test(t.landuse ?? '') || /scrub|grassland/.test(t.natural ?? '') ? 'grass' : t.landuse === 'forest' || t.natural === 'wood' ? 'wood' : '';

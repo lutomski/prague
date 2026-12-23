@@ -38,7 +38,7 @@ export interface CityData {
   water: Area[];
   ponds: Area[];
   greens: Area[];
-  walls: { p: number[]; h: number }[];
+  walls: { p: number[]; h: number; /** nazwa, gdy mur jest zabytkiem */ n?: string }[];
   trams: number[][];
   /** Przejazdy linii tramwajowych: numer, kierunek, tor i przystanki w metrach od początku toru. */
   lines: { ref: string; to: string; p: number[]; stops: { n: string; s: number }[] }[];

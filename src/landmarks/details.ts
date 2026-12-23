@@ -72,17 +72,21 @@ export class Kit {
 
 /** Złota tarcza wieżowa z rzymskimi cyframi i wskazówkami. */
 export class TowerClocks {
-  readonly object = new THREE.Group(); private readonly hands: { h: THREE.Mesh; m: THREE.Mesh }[] = []; private readonly face: THREE.MeshStandardMaterial; private readonly gold: THREE.Material;
+  readonly object = new THREE.Group(); private readonly hands: { h: THREE.Mesh | null; m: THREE.Mesh | null }[] = []; private readonly face: THREE.MeshStandardMaterial; private readonly quarters: THREE.MeshStandardMaterial; private readonly gold: THREE.Material;
   constructor(gold: THREE.Material) {
-    this.gold = gold; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d')!; g.translate(256, 256); g.fillStyle = '#0f1c33'; g.beginPath(); g.arc(0, 0, 256, 0, 7); g.fill(); g.strokeStyle = g.fillStyle = '#e6bd5a'; for (const [r, w] of [[246, 12], [168, 5]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 60px Georgia, serif'; ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((t, i) => { g.save(); g.rotate((i / 12) * Math.PI * 2); g.fillText(t, 0, -205, 78); g.restore(); }); for (let i = 0; i < 60; i++) { g.save(); g.rotate((i / 60) * Math.PI * 2); g.fillRect(-2, -240, 4, i % 5 ? 8 : 16); g.restore(); } for (let i = 0; i < 8; i++) { g.save(); g.rotate((i / 8) * Math.PI * 2); g.beginPath(); g.moveTo(-14, 0); g.lineTo(0, -120); g.lineTo(14, 0); g.globalAlpha = 0.35; g.fill(); g.restore(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.face = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.12, roughness: 0.4 });
+    this.gold = gold; this.face = this.dial(['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']); this.quarters = this.dial(['IV', '', '', 'I', '', '', 'II', '', '', 'III', '', '']);
   }
-  add(f: Face, y: number, r: number, d = 0.12) {
+  private dial(marks: string[]): THREE.MeshStandardMaterial {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d')!; g.translate(256, 256); g.fillStyle = '#0f1c33'; g.beginPath(); g.arc(0, 0, 256, 0, 7); g.fill(); g.strokeStyle = g.fillStyle = '#e6bd5a'; for (const [r, w] of [[246, 12], [168, 5]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 60px Georgia, serif'; marks.forEach((t, i) => { g.save(); g.rotate((i / 12) * Math.PI * 2); g.fillText(t, 0, -205, 78); g.restore(); }); for (let i = 0; i < 60; i++) { g.save(); g.rotate((i / 60) * Math.PI * 2); g.fillRect(-2, -240, 4, i % 5 ? 8 : 16); g.restore(); } for (let i = 0; i < 8; i++) { g.save(); g.rotate((i / 8) * Math.PI * 2); g.beginPath(); g.moveTo(-14, 0); g.lineTo(0, -120); g.lineTo(14, 0); g.globalAlpha = 0.35; g.fill(); g.restore(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.12, roughness: 0.4 });
+  }
+  /** `only`: osobna tarcza godzin albo minut z jedną wskazówką. */
+  add(f: Face, y: number, r: number, d = 0.12, only?: 'h' | 'm') {
     const g = new THREE.Group(); g.position.set(f.x + f.nx * d, y, f.z + f.nz * d); g.rotation.y = Math.atan2(f.nx, f.nz); const hand = (w: number, l: number) => { const s = new THREE.Shape(); s.moveTo(-w, -l * 0.2); s.lineTo(w, -l * 0.2); s.lineTo(w * 1.4, l * 0.6); s.lineTo(0, l); s.lineTo(-w * 1.4, l * 0.6); const q = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }), this.gold); g.add(q); return q; };
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.05, 8, 48), this.gold); g.add(new THREE.Mesh(new THREE.CircleGeometry(r, 48), this.face), ring); const h = hand(r * 0.045, r * 0.55), m = hand(r * 0.03, r * 0.84); h.position.z = 0.08; m.position.z = 0.13; this.hands.push({ h, m }); this.object.add(g);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.05, 8, 48), this.gold); g.add(new THREE.Mesh(new THREE.CircleGeometry(r, 48), only === 'm' ? this.quarters : this.face), ring); const h = only === 'm' ? null : hand(r * 0.045, r * (only ? 0.8 : 0.55)), m = only === 'h' ? null : hand(r * 0.03, r * 0.84); if (h) h.position.z = 0.08; if (m) m.position.z = 0.13; this.hands.push({ h, m }); this.object.add(g);
   }
-  update(t: { h: number; m: number }) { for (const q of this.hands) { q.h.rotation.z = -((t.h % 12) + t.m / 60) / 12 * Math.PI * 2; q.m.rotation.z = -(t.m / 60) * Math.PI * 2; } }
+  update(t: { h: number; m: number }) { for (const q of this.hands) { if (q.h) q.h.rotation.z = -((t.h % 12) + t.m / 60) / 12 * Math.PI * 2; if (q.m) q.m.rotation.z = -(t.m / 60) * Math.PI * 2; } }
 }
 
 export function createDetails(city: CityData, bases: ArrayLike<number>, mat: Materials): { object: THREE.Group; update(t: { h: number; m: number }): void } {
@@ -154,7 +158,7 @@ export function createDetails(city: CityData, bases: ArrayLike<number>, mat: Mat
   // Południowa wieża katedry: złota krata, zegar i galeria. Narożniki z wieżyczek na mapie.
   { const k = new Kit(), i = city.buildings.findIndex((b) => /Velká jižní věž/.test(b.n ?? '')), y = bases[i], c: P2[] = [[-763.5, -434.9], [-752.1, -439.3], [-747.7, -428], [-758.8, -423.6]];
     for (const f of facesOf(c, 6)) { const g = { ...f, x: f.x + f.nx * 0.6, z: f.z + f.nz * 0.6 }; k.at(g, y, () => { k.rail(f.w, 45.2, 1.1, 1.5); k.window(0, 47, 3.4, 11.5, { bars: 2, frame: 0.6, louvre: true, pane: '#3d3024' }); k.course(f.w, 60.6, PALE, 0.5, 0.9); k.rail(f.w, 62, 0.7, 1.5); for (const u of [-1, 1]) k.pinnacle(u * 3.4, 46, 0.6, 12, 0.8); });
-      if (f.nz > 0.5) { const q = faceTowards(get(L.vitSouth).ring, 0, 1, 8); k.at(q, y, () => { k.window(0, 17, 4.6, 15, { bars: 3, frame: 0.8 }); for (let u = -4; u <= 4; u++) k.gold.push(box(0.05, 11, 0.05, '#ffffff', u * 0.5, 17.2, 0.32)); for (let h = 0; h < 21; h++) k.gold.push(box(4.4, 0.05, 0.05, '#ffffff', 0, 17.5 + h * 0.52, 0.32)); }); k.at(q, y, () => { k.course(q.w, 34.5); k.rail(q.w, 35.2, 0.4, 1.3); }); clocks.add(q, y + 40, 1.9, 0.2); } }
+      if (f.nz > 0.5) { const q = faceTowards(get(L.vitSouth).ring, 0, 1, 8); k.at(q, y, () => { k.window(0, 17, 4.6, 15, { bars: 3, frame: 0.8 }); for (let u = -4; u <= 4; u++) k.gold.push(box(0.05, 11, 0.05, '#ffffff', u * 0.5, 17.2, 0.32)); for (let h = 0; h < 21; h++) k.gold.push(box(4.4, 0.05, 0.05, '#ffffff', 0, 17.5 + h * 0.52, 0.32)); }); k.at(q, y, () => { k.course(q.w, 34.5); k.rail(q.w, 35.2, 0.4, 1.3); }); clocks.add(q, y + 42.25, 2.12, 0.2, 'h'); clocks.add(q, y + 37.95, 1.92, 0.2, 'm'); } }
     finish(k); }
   return { object, update: (t) => clocks.update(t) };
 }
