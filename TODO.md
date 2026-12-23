@@ -34,8 +34,8 @@ Kolejka, każdy punkt osobnym PR:
 - **Wschodnia strona Rynku** (`src/landmarks/eastSide.ts`): układ fasad jest ze zdjęć, wymiary detali szacowane, stiuk
   i fresk uproszczone. Ryzality i kolumny pałacu z mapy są pominięte w `SKIP`.
 
-- **Pełna godzina** (`src/landmarks/orlojHour.ts`): atrybuty apostołów są umowne, a tłum nie zbiera się przed
-  przedstawieniem. Dźwięku dzwonka, koguta i dzwonu nikt jeszcze nie sprawdził na słuch.
+- **Pełna godzina** (`src/landmarks/orlojHour.ts`): atrybuty apostołów są umowne, a widzowie
+  (`People.gather`) schodzą się minutę przed pokazem. Dźwięku dzwonka, koguta i dzwonu nikt jeszcze nie sprawdził na słuch.
 
 - **Ślady** (`src/landmarks/traces.ts`): malunki na Ścianie Lennona są własne, rysowane w kodzie, nie kopie prawdziwych.
   Rozstaw krzyży i ustawienie tablicy południka są przybliżone, bo źródła ich nie podają.
@@ -49,8 +49,8 @@ Kolejka, każdy punkt osobnym PR:
   także bez przejęcia; kliknięcie w widok przejmuje kursor na stałe.
 
 - **Ludzie** (`scripts/build-people.py`, `src/life/habits.ts`, `src/life/people.ts`, `src/life/crowd.ts`):
-  39 postaci z osobnym chodem i gestami. W śniegu zostaje 24 ciepło ubranych (`light` w `people.json`), ale
-  nikt nie ma czapki ani szalika. Podnoszona rzecz jest niewidoczna. Wypalanie trwa około 2,5 minuty:
+  39 postaci z osobnym chodem i gestami. W śniegu zostaje 24 ciepło ubranych (`light` w `people.json`), z czapkami,
+  szalikami i torbami z `src/life/wear.ts`: liczone na procesorze z tych samych macierzy kości. Letnich kurtek nie ma. Wypalanie trwa około 2,5 minuty:
   `node scripts/fetch-assets.ts` (1,4 GB do `.cache`), Blender, potem `cwebp -resize 1344 896` z `.cache/people_png`.
 
 - **Zabytki** (`src/landmarks/details.ts`, `src/landmarks/orloj.ts`): detal leży na bryłach z mapy i jest

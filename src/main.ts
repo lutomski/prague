@@ -58,7 +58,7 @@ import type { Weather } from './world/weather.ts';
 import { SURFACE, nightProof, weatherProof } from './world/wetness.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const START: P2 = [738, -36];
+const START: P2 = [738, -36], ORLOJ = { at: [693.1, -21.7] as P2, face: [0.41, 0.91] as P2 };
 const QUALITY = { niska: { ratio: 0.8, ao: false, shadow: 2048 }, średnia: { ratio: 1, ao: true, shadow: 2048 }, wysoka: { ratio: 1.5, ao: true, shadow: 3072 } } as const;
 type Quality = keyof typeof QUALITY;
 
@@ -263,6 +263,8 @@ async function main() {
     // Zapas 12 stopni ponad kadr, żeby nic nie wyskakiwało na brzegach.
     Object.assign(seenBy, { x: eye.x, z: eye.z, dx: -Math.sin(p.yaw), dz: -Math.cos(p.yaw), cos: Math.abs(p.pitch) > 0.7 ? -1 : Math.cos(Math.min(3, Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect) + 0.21)) });
     busker.frame += dt * 9; busker.yaw += Math.sin(total * 1.7) * dt * 0.05; accordion.set(busker.frame); accordion.object.rotation.y = busker.yaw;
+    // Widzowie schodzą się minutę przed pokazem i zostają do ostatniego uderzenia dzwonu.
+    const soon = Math.floor(clock.hour) + 1; people.gather = orloj.hour.active || waiting || (clock.flowing && !clock.sweeping && nudged <= 0 && playsWhenFlowing(soon) && soon - clock.hour < 0.6) ? ORLOJ : null;
     people.update(dt, seenBy, p, extra); river.update(dt, life.walkers > 0.5 && scenery.lamps < 0.5, away); pigeons.update(dt, p, scenery.lamps < 0.6, away); if (pigeons.scared) sound.flutter();
     props.update(seenBy); buildings.update(eye, 130); water.update(total); trees.update(total, eye);
     // Pełna godzina: na prośbę gościa albo gdy doba płynie, co trzecia.

@@ -13,7 +13,7 @@ import type { WalkGraph } from './walkGraph.ts';
 import { outside } from '../world/weather.ts';
 import { Umbrellas } from './umbrellas.ts';
 
-interface Walker extends Pose { edge: number; dir: 1 | -1; t: number; off: number; speed: number; friend: number; dodge: number; pause: number; out: boolean; habit: Habit; gait: 'walk' | 'stroll' }
+interface Walker extends Pose { edge: number; dir: 1 | -1; t: number; off: number; speed: number; friend: number; dodge: number; pause: number; out: boolean; habit: Habit; gait: 'walk' | 'stroll'; /** miejsce wśród widzów Orloja */ spot: P2 | null; /** wraca na swoją ścieżkę */ back: boolean; stuck: number; side: 1 | -1 }
 interface Stander extends Pose { out: boolean; home: Clip; turnAt: number; circle: number }
 /** place: nazwa lokalu, bez niej to ławka; view: 1 twarzą do ulicy, -1 do ściany. */
 export interface Seat { x: number; y: number; z: number; yaw: number; place?: string; view?: number }
@@ -42,14 +42,14 @@ export class People {
         this.still.push({ ...base, home, turnAt: 3 + r() * 9, circle: k > 1 ? circles : -1, x, y, z, yaw: Math.atan2(f[0] - x, f[1] - z) + (r() - 0.5) * 0.4, out: true });
       }
     }
-    for (let i = 0; i < count; i++) { const w: Walker = { ...pose('walk'), edge: 0, dir: 1, t: 0, off: 0, speed: 1, friend: -1, dodge: 0, pause: 0, out: true, habit: new Habit(rng(9000 + i)), gait: 'walk' }; if (i % 3 === 1) w.friend = i - 1; this.walkers.push(w); this.place(w, { x: start[0], z: start[1], dx: 0, dz: 0, cos: 0 }, true); }
+    for (let i = 0; i < count; i++) { const w: Walker = { ...pose('walk'), edge: 0, dir: 1, t: 0, off: 0, speed: 1, friend: -1, dodge: 0, pause: 0, out: true, habit: new Habit(rng(9000 + i)), gait: 'walk', spot: null, back: false, stuck: 0, side: i % 2 ? 1 : -1, bag: i % 15 === 14 }; if (i % 3 === 1) w.friend = i - 1; this.walkers.push(w); this.place(w, { x: start[0], z: start[1], dx: 0, dz: 0, cos: 0 }, true); }
   }
 
   /** Czy zmiana w tym miejscu przejdzie niezauważona: za plecami albo poza zasięgiem rysowania. */
   hidden(eye: View, x: number, z: number): boolean { return Math.hypot(x - eye.x, z - eye.z) > FAR || !seen(eye, x, z, 24); }
 
   private place(w: Walker, eye: View, anywhere: boolean) {
-    const g = this.graph, r = this.r;
+    const g = this.graph, r = this.r; w.spot = null; w.back = w.watching = false; w.stuck = 0;
     for (let k = 0; k < 90; k++) {
       const i = Math.floor(r() * g.edges.length), e = g.edges[i], p = g.point(e, 0.5, 0), d = Math.hypot(p.x - eye.x, p.z - eye.z);
       if (d < 3 || d > REACH - 4 || (!anywhere && !this.hidden(eye, p.x, p.z)) || r() > (e.kind === 'ped' ? 1 : 0.35)) continue;
@@ -102,9 +102,44 @@ export class People {
     // Podnoszenie to jeden pełny ruch, bez zapętlenia.
     const [, n, , fps] = this.crowd.people[w.who].clips[clip]; w.frame += dt * (fps ?? 4); if (clip === 'pick') w.frame = Math.min(w.frame, n - 1);
     const to = a === 'talk' && mate ? [mate.x, mate.z] : a === 'photo' && sight ? sight : null; if (to) w.yaw = turn(w.yaw, Math.atan2(to[0] - w.x, to[1] - w.z), 1 - Math.exp(-dt * 2.5));
-    // Stojący też robi miejsce graczowi.
-    const dx = w.x - player.x, dz = w.z - player.z, d = Math.hypot(dx, dz) || 1; if (d < 0.75) { const k = (0.75 - d) * Math.min(1, dt * 6), x = w.x + (dx / d) * k, z = w.z + (dz / d) * k; if (!this.world.blocked(x, z, w.y)) { w.x = x; w.z = z; } }
+    this.yieldTo(w, dt, player);
   }
+  /** Pokaz na Orloju: `at` to zegar, `face` kierunek, w którym patrzy. */
+  gather: { at: P2; face: P2 } | null = null; private spots: P2[] | null = null;
+  /** Przechodnie z okolicy dostają miejsca w półkolu przed zegarem; po pokazie każdy wraca na najbliższą ścieżkę. */
+  private summon(player: { x: number; z: number }) {
+    const q = this.gather;
+    if (!q) { if (this.spots) { this.spots = null; for (const w of this.walkers) if (w.spot) { w.spot = null; w.watching = false; w.stuck = 0; if (w.friend < 0) { w.back = true; this.rejoin(w); } } } return; }
+    if (!this.spots) {
+      this.spots = []; const a0 = Math.atan2(q.face[0], q.face[1]);
+      for (const R of [8.4, 10, 11.7]) for (let a = -0.85; a <= 0.85; a += 1.25 / R) { const b = a0 + a + (this.r() - 0.5) * 0.03, d = R + (this.r() - 0.5) * 0.5, x = q.at[0] + Math.sin(b) * d, z = q.at[1] + Math.cos(b) * d; if (!this.world.blocked(x, z, this.world.groundAt(x, z, 1e9))) this.spots.push([x, z]); }
+    }
+    if (!this.spots.length) return;
+    this.walkers.forEach((w) => {
+      if (w.spot || w.back || !w.out || !this.spots!.length || w.habit.act !== 'go') return; const d = Math.hypot(w.x - q.at[0], w.z - q.at[1]); if (d > 75) return;
+      // Każdy wybiera miejsce po swojej stronie, nie tuż przy graczu.
+      let best = -1, e = 1e9; this.spots!.forEach((s, k) => { const c = Math.hypot(s[0] - w.x, s[1] - w.z); if (c < e && Math.hypot(s[0] - player.x, s[1] - player.z) > 1.3) { e = c; best = k; } }); if (best >= 0) { w.spot = this.spots!.splice(best, 1)[0]; w.stuck = 0; }
+    });
+  }
+  private rejoin(w: Walker) {
+    const g = this.graph; let best = 1e9; g.edges.forEach((e, i) => { if (e.kind !== 'ped') return; for (const t of [0.15, 0.5, 0.85]) { const p = g.point(e, t, 0), d = Math.hypot(p.x - w.x, p.z - w.z) + (Math.abs(p.y - w.y) > 2 ? 40 : 0); if (d < best) { best = d; w.edge = i; w.t = t; } } }); w.dir = this.r() < 0.5 ? 1 : -1;
+  }
+  /** Droga na miejsce i z powrotem na przełaj przez plac, z obchodzeniem przeszkód. */
+  private audience(w: Walker, i: number, dt: number, player: { x: number; z: number }) {
+    const e = this.graph.edges[w.edge], home = w.spot ? null : this.graph.point(e, w.t, e.clear * w.off), tx = home ? home.x : w.spot![0], tz = home ? home.z : w.spot![1], dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz);
+    if (home && (d < 1.2 || w.stuck > 8)) { w.back = false; return; }
+    if (!home && (d < 0.3 || w.watching || (w.stuck > 5 && d < 6))) {
+      const q = this.gather!.at; w.watching = true; const beat = Math.floor((w.frame / 40 + i * 0.37) % 3), clip: Clip = w.bag || (w.raise ?? 0) > 0 ? 'idle' : beat === 1 ? 'photo' : beat === 2 ? 'look' : 'idle';
+      if (w.clip !== clip && !w.fade) { const f = w.frame; change(w, clip, f); } w.frame += dt * (this.crowd.people[w.who].clips[w.clip][3] ?? 4); w.yaw = turn(w.yaw, Math.atan2(q[0] - w.x, q[1] - w.z), 1 - Math.exp(-dt * 2.5)); this.yieldTo(w, dt, player); return;
+    }
+    if (!home && w.stuck > 5) { w.spot = null; w.stuck = 0; if (w.friend < 0) { w.back = true; this.rejoin(w); } return; }
+    change(w, w.gait); const step = Math.min(d, w.speed * 1.15 * dt), a = Math.atan2(dx, dz); let moved = 0;
+    for (const o of [0, 0.5, 1, 1.5, 2.1, -0.5, -1, -1.5]) { const b = a + o * w.side, x = w.x + Math.sin(b) * step, z = w.z + Math.cos(b) * step, nx = x + Math.sin(b) * 0.25, nz = z + Math.cos(b) * 0.25; if (this.world.blocked(x, z, w.y) || this.world.blocked(nx, nz, w.y) || Math.hypot(nx - player.x, nz - player.z) < 0.8 && Math.hypot(w.x - player.x, w.z - player.z) > Math.hypot(nx - player.x, nz - player.z)) continue; w.x = x; w.z = z; moved = step; w.yaw = turn(w.yaw, b, 1 - Math.exp(-dt * 5)); break; }
+    // Bez zbliżania się do celu licznik rośnie, więc nikt nie krąży w kółko bez końca.
+    const gain = d - Math.hypot(tx - w.x, tz - w.z); w.stuck = gain > step * 0.3 ? Math.max(0, w.stuck - dt * 0.5) : w.stuck + dt; w.y += (this.world.groundAt(w.x, w.z, w.y + 0.5) - w.y) * (1 - Math.exp(-dt * 12)); w.frame += this.stride(w, moved);
+  }
+  /** Stojący robi miejsce graczowi. */
+  private yieldTo(w: Walker, dt: number, player: { x: number; z: number }) { const dx = w.x - player.x, dz = w.z - player.z, d = Math.hypot(dx, dz) || 1; if (d < 0.75) { const k = (0.75 - d) * Math.min(1, dt * 6), x = w.x + (dx / d) * k, z = w.z + (dz / d) * k; if (!this.world.blocked(x, z, w.y)) { w.x = x; w.z = z; } } }
   /** Stojący i siedzący zmieniają zajęcie co kilka lub kilkanaście sekund; w kółku mówi jedna osoba naraz. */
   private stir(p: Stander, dt: number) {
     p.turnAt -= dt; if (p.turnAt > 0) return; const r = this.r; p.turnAt = 5 + r() * 12;
@@ -129,12 +164,15 @@ export class People {
     if (fresh) for (const w of this.walkers) if (w.friend >= 0) { const o = this.walkers[w.friend]; w.x = o.x + Math.cos(o.yaw) * 0.72; w.z = o.z - Math.sin(o.yaw) * 0.72; w.y = o.y; w.yaw = o.yaw; }
     // Dwie takie same osoby, które się zeszły: jedna zmienia wygląd, gdy nikt nie patrzy.
     for (let q = 0; q < (fresh ? this.walkers.length : 12); q++) { const w = this.walkers[(this.turnOf = (this.turnOf + 1) % this.walkers.length)]; if ((fresh || this.hidden(eye, w.x, w.z)) && this.twin(w, w.who, 40)) w.who = this.fresh(w); }
+    // Czapki i szaliki, tak jak każda zmiana wyglądu, pojawiają się tylko poza wzrokiem.
+    const dress = (p: Pose) => { if (!!p.warm !== this.snow && (fresh || this.hidden(eye, p.x, p.z))) p.warm = this.snow; }; this.walkers.forEach(dress); this.still.forEach(dress); this.summon(player);
     c.begin(); this.umbrellas.begin();
-    for (const p of extra) c.draw(p, eye);
+    for (const p of extra) { if (p.warm === undefined) p.warm = this.snow; else dress(p); c.draw(p, eye); }
     this.still.forEach((p, i) => { p.frame += dt * (c.people[p.who].clips[p.clip][3] ?? 4); if (p.fade) p.fade = Math.max(0, p.fade - dt * 1.8); if (this.snow && c.people[p.who].light && (fresh || this.hidden(eye, p.x, p.z))) p.who = this.warm[i % this.warm.length];
       this.stir(p, dt); settle(p, this.rain < 0.5 && outside(i, p.home === 'sit' || p.home === 'sit2' ? this.seatsOut : this.walkersOut) && !(this.reserved && p.x === this.reserved.x && p.z === this.reserved.z)); if (p.out) c.draw(p, eye); });
     this.walkers.forEach((w, i) => {
       const lead = w.friend >= 0 ? this.walkers[w.friend] : null;
+      if (lead && w.spot) { this.audience(w, i, dt, player); this.show(w, i, eye); return; }
       if (lead) {
         // Para idzie ramię w ramię.
         const s = Math.cos(lead.yaw) * 0.72, q = -Math.sin(lead.yaw) * 0.72;
@@ -153,9 +191,10 @@ export class People {
       }
       const far = Math.hypot(w.x - eye.x, w.z - eye.z);
       if (fresh ? far > REACH : far > REACH && this.hidden(eye, w.x, w.z)) this.place(w, eye, fresh);
+      if (w.spot || w.back) { this.audience(w, i, dt, player); this.show(w, i, eye); return; }
       // Przed tramwajem czekają, a kto stoi za blisko, odsuwa się.
       const near = this.avoid?.(w.x, w.z) ?? null, ahead = this.avoid?.(w.x + Math.sin(w.yaw) * 0.5, w.z + Math.cos(w.yaw) * 0.5) ?? null, halt = !!ahead && (!near || ahead.d < near.d);
-      const e = g.edges[w.edge]; const lone = !this.walkers[i + 1] || this.walkers[i + 1].friend !== i, sight = this.sightFrom(w); w.habit.update(dt, { pair: !lone, wet: (w.raise ?? 0) > 0 || this.rain > 0.2, clear: !near && !halt && e.kind === 'ped' && !this.avoid?.(w.x + 1.5, w.z) && !this.avoid?.(w.x - 1.5, w.z), sight: !!sight });
+      const e = g.edges[w.edge]; const lone = !this.walkers[i + 1] || this.walkers[i + 1].friend !== i, sight = this.sightFrom(w); w.habit.update(dt, { pair: !lone, wet: (w.raise ?? 0) > 0 || this.rain > 0.2, clear: !near && !halt && e.kind === 'ped' && !this.avoid?.(w.x + 1.5, w.z) && !this.avoid?.(w.x - 1.5, w.z), sight: !!sight, bag: !!w.bag });
       if (w.habit.act !== 'go' && !near) { this.act(w, i, sight, lone, dt, player); this.show(w, i, eye); return; }
       change(w, w.gait); const step = halt ? 0 : w.speed * w.habit.pace * dt;
       w.t += (w.dir * step) / e.len;
