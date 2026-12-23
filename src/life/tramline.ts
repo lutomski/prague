@@ -9,8 +9,8 @@ type Line = CityData['lines'][number];
 export interface Stop { n: string; s: number }
 /** Człon wagonu: od `from` do `to` metrów za czołem, oparty na torze w punktach `a` i `b`. */
 export interface Section { from: number; to: number; a: number; b: number; mid?: boolean }
-export interface TramType { name: '15T' | 'T3'; len: number; sections: Section[]; /** Środki drzwi, metry za czołem; wszystkie po prawej. */ doors: number[]; floor: number; /** Gdzie wolno chodzić. */ walk: [number, number]; half: number }
-export const TYPES: Record<TramType['name'], TramType> = {
+export interface TramType { name: '15T' | 'T3' | 'bus' | 'midi'; len: number; sections: Section[]; /** Środki drzwi, metry za czołem; wszystkie po prawej. */ doors: number[]; floor: number; /** Gdzie wolno chodzić. */ walk: [number, number]; half: number }
+export const TYPES: Record<'15T' | 'T3', TramType> = {
   '15T': { name: '15T', len: 31.4, sections: [{ from: 0, to: 11.3, a: 2.7, b: 11.45 }, { from: 11.6, to: 19.8, a: 11.45, b: 19.95, mid: true }, { from: 20.1, to: 31.4, a: 19.95, b: 28.7 }], doors: [5, 9.2, 13.6, 17.8, 22.2, 26.4], floor: 0.42, walk: [2.6, 30.4], half: 1.23 },
   T3: { name: 'T3', len: 29.2, sections: [{ from: 0, to: 14, a: 3.8, b: 10.2 }, { from: 15.2, to: 29.2, a: 19, b: 25.4 }], doors: [1.75, 7, 12.25, 16.95, 22.2, 27.45], floor: 0.88, walk: [2.2, 13.2], half: 1.25 },
 };
@@ -157,13 +157,16 @@ export class TramTraffic {
 
 interface Rider { x: number; y: number; z: number; yaw: number; heading: number; speed: number }
 /** Przejażdżka: wsiadanie przez otwarte drzwi, chodzenie po wagonie, wysiadanie na przystanku. */
+/** Pojazd z drzwiami i przystankami, do którego można wsiąść. */
+export interface Ridden { readonly type: TramType; readonly line: { ref: string; to: string; stops: Stop[] }; readonly s: number; readonly v: number; readonly open: number; readonly at: Stop | null; readonly wait: number; readonly next: number }
+interface Rides { readonly trams: readonly Ridden[]; door(t: Ridden, i: number): { x: number; z: number }; inside(t: Ridden, u: number, side: number): { x: number; y: number; z: number; yaw: number } }
 export class TramRide {
-  tram: TramCar | null = null; private u = 0; private side = 0; private last = 0; private readonly traffic: TramTraffic; private readonly world: CollisionWorld;
-  constructor(traffic: TramTraffic, world: CollisionWorld) { this.traffic = traffic; this.world = world; }
+  tram: Ridden | null = null; private u = 0; private side = 0; private last = 0; private readonly traffic: Rides; private readonly world: CollisionWorld;
+  constructor(traffic: Rides, world: CollisionWorld) { this.traffic = traffic; this.world = world; }
   get active(): boolean { return this.tram !== null; }
-  private doorNear(t: TramCar, x: number, z: number): { i: number; d: number } { let i = 0, d = Infinity; t.type.doors.forEach((u, k) => { if (u < t.type.walk[0] - 1 || u > t.type.walk[1]) return; const q = this.traffic.door(t, k), e = Math.hypot(q.x - x, q.z - z); if (e < d) { d = e; i = k; } }); return { i, d }; }
-  near(p: { x: number; y: number; z: number }): TramCar | null { return this.traffic.trams.find((t) => t.open > 0.8 && this.doorNear(t, p.x, p.z).d < 2.2) ?? null; }
-  board(p: Rider, t: TramCar) { this.tram = t; this.u = Math.max(t.type.walk[0], t.type.doors[this.doorNear(t, p.x, p.z).i]); this.side = 0.25; this.last = this.traffic.inside(t, this.u, 0).yaw; this.put(p); }
+  private doorNear(t: Ridden, x: number, z: number): { i: number; d: number } { let i = 0, d = Infinity; t.type.doors.forEach((u, k) => { if (u < t.type.walk[0] - 1 || u > t.type.walk[1]) return; const q = this.traffic.door(t, k), e = Math.hypot(q.x - x, q.z - z); if (e < d) { d = e; i = k; } }); return { i, d }; }
+  near(p: { x: number; y: number; z: number }): Ridden | null { return this.traffic.trams.find((t) => t.open > 0.8 && this.doorNear(t, p.x, p.z).d < 2.2) ?? null; }
+  board(p: Rider, t: Ridden) { this.tram = t; this.u = Math.max(t.type.walk[0], t.type.doors[this.doorNear(t, p.x, p.z).i]); this.side = 0.25; this.last = this.traffic.inside(t, this.u, 0).yaw; this.put(p); }
   canLeave(): boolean { return !!this.tram && this.tram.open > 0.6; }
   leave(p: Rider) {
     const t = this.tram; if (!t || !this.canLeave()) return; const q = this.traffic.door(t, this.doorNear(t, p.x, p.z).i), y = this.world.groundAt(q.x, q.z, p.y);

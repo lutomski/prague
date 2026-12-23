@@ -20,6 +20,9 @@ import { createProps } from './life/props.ts';
 import { Pigeons, River } from './life/traffic.ts';
 import { Trams, tramLights } from './life/trams.ts';
 import { Cars } from './life/carFleet.ts';
+import { Buses } from './life/buses.ts';
+import { BusCar, joinRides } from './life/busline.ts';
+import { TramRide } from './life/tramline.ts';
 import { park, squeeze } from './life/parked.ts';
 import { createTransit } from './world/transit.ts';
 import { Gaze, Guide, whereIs } from './story/guide.ts';
@@ -100,15 +103,15 @@ async function main() {
   const charles = decks.find((d) => d.name === 'Karlův most')!, onDeck = (s: number, off: number): P2 => { const o = charles.at(s); return [o.p[0] - o.d[1] * off, o.p[1] + o.d[0] * off]; };
   const groups = [{ at: [699, -6] as P2, n: 9, spread: 14, look: [693, -22] as P2 }, { at: [745, -55] as P2, n: 9, spread: 55 }, { at: [790, -80] as P2, n: 5, spread: 30 }, { at: [232, 76] as P2, n: 5, spread: 18, look: [186, 70] as P2 }, { at: [-540, -120] as P2, n: 5, spread: 40 }, ...[70, 150, 215, 280, 345, 410].map((s, i) => ({ at: onDeck(s, i % 2 ? 2.8 : -2.8), n: 2, spread: 3.5 }))];
   const parked = park(city, world, graph); squeeze(graph, parked); for (const c of parked) for (const k of [-0.32, 0, 0.32]) world.addPost(c.x + Math.sin(c.yaw) * c.type.len * k, c.z + Math.cos(c.yaw) * c.type.len * k, c.type.width / 2, c.y);
-  const people = new People(crowd, graph, world, props.seats, groups, 280, START), trams = new Trams(city, world, crowd.people, clock.hour), tram = trams.ride, transit = createTransit(city, world, trams.traffic), river = new River(world), cruise = new Cruise(world, crowd.people), voyage = cruise.voyage, pigeons = new Pigeons(world, [{ at: [762, -50], n: 34 }, { at: [712, -60], n: 16 }, { at: [236, 82], n: 10 }, { at: [-535, -112], n: 14 }]);
+  const people = new People(crowd, graph, world, props.seats, groups, 280, START), trams = new Trams(city, world, crowd.people, clock.hour), river = new River(world), cruise = new Cruise(world, crowd.people), voyage = cruise.voyage, pigeons = new Pigeons(world, [{ at: [762, -50], n: 34 }, { at: [712, -60], n: 16 }, { at: [236, 82], n: 10 }, { at: [-535, -112], n: 14 }]);
   // Akordeonista przy balustradzie, z otwartym futerałem.
   const spot = onDeck(238, -3.7), by = charles.height(238), busker: Pose = { who: crowd.people.findIndex((p) => p.name === 'Male_Adult_08'), x: spot[0], y: by, z: spot[1], yaw: Math.atan2(charles.at(238).p[0] - spot[0], charles.at(238).p[1] - spot[1]), clip: 'play', frame: 0, scale: 1, shade: 0.4 };
   const box = new THREE.Group(), accordion = new Accordion(), dark = new THREE.MeshStandardMaterial({ color: '#1d1b1c', roughness: 0.6 }); accordion.object.position.set(spot[0], by, spot[1]); box.add(accordion.object);
   const open = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.42), dark); open.position.set(0.2, 0.05, 1.15); const pitch = new THREE.Group(); pitch.add(open); pitch.position.set(spot[0], by, spot[1]); pitch.rotation.y = busker.yaw; box.add(pitch);
   let traffic = true; try { traffic = localStorage.getItem('praga-auta') !== 'nie'; } catch { /* jw. */ }
-  const cars = new Cars(city, world, clock.hour, traffic, parked);
+  const cars = new Cars(city, world, clock.hour, traffic, parked), buses = new Buses(cars.traffic, crowd.people), tram = new TramRide(joinRides(trams.traffic, buses.stops), world), transit = createTransit(city, world, trams.traffic, cars.traffic.busRuns);
   const ride = new RidingBike(bikeMaterial()), loose = new LooseBikes();
-  scene.add(props.object, crowd.object, trams.object, cars.object, transit.object, river.object, cruise.object, cruise.wakes, pigeons.object, box, ride.object, loose.object, fall.object, people.umbrellas.mesh);
+  scene.add(props.object, crowd.object, trams.object, cars.object, buses.object, transit.object, river.object, cruise.object, cruise.wakes, pigeons.object, box, ride.object, loose.object, fall.object, people.umbrellas.mesh);
   await status('Zapalam latarnie…', 0.9);
   layLamps(props.lamps, city, terrain, charles, { x0: BOUNDS.x0, z0: BOUNDS.z0, w: BOUNDS.x1 - BOUNDS.x0, h: BOUNDS.z1 - BOUNDS.z0 }, (x, z) => world.solid(x, z, terrain.heightAt(x, z) + 1.5));
   const points = lampPoints(props.lamps), lantern = new THREE.PointLight(new THREE.Color(1, 0.6, 0.28), 0, 16, 1.5); scene.add(points.object, lantern); nightProof(crowd.object);
@@ -245,11 +248,11 @@ async function main() {
   const tramHint = (): string | null => {
     const t = tram.tram;
     if (t) {
-      const next = tram.next(); if (t.at) { rideFor = 0; return tram.canLeave() ? `<kbd>E</kbd>Wysiadam: ${html(t.at.n)}${next ? '' : ' (dalej tramwaj wyjeżdża z tej części miasta)'}` : null; }
+      const next = tram.next(); if (t.at) { rideFor = 0; return tram.canLeave() ? `<kbd>E</kbd>Wysiadam: ${html(t.at.n)}${next ? '' : ' (ostatni przystanek w tej części miasta)'}` : null; }
       if (next && next.n !== calling) { calling = next.n; rideFor = 0; } rideFor += 0.066; return next && (rideFor < 6 || next.s - t.s < 70) ? `${next.s - t.s < 70 ? 'Dojeżdżamy' : 'Następny przystanek'}: ${html(next.n)}` : null;
     }
-    const q = tram.near(player); if (q) return `<kbd>E</kbd>Wsiadam: linia ${q.line.ref}, kierunek ${html(q.line.to)}`;
-    const s = trams.soon(player); return s && s.seconds < 240 ? `Linia ${s.ref}, ${html(s.to)}: ${minutes(s.seconds)}` : null;
+    const q = tram.near(player); if (q) return `<kbd>E</kbd>Wsiadam: ${q instanceof BusCar ? 'autobus' : 'linia'} ${q.line.ref}, kierunek ${html(q.line.to)}`;
+    const a = trams.soon(player), b = buses.stops.soon(player), s = a && b ? (a.seconds < b.seconds ? a : b) : a ?? b; return s && s.seconds < 240 ? `${s === b ? 'Autobus' : 'Linia'} ${s.ref}, ${html(s.to)}: ${minutes(s.seconds)}` : null;
   };
   people.avoid = (x, z) => { const a = trams.avoid(x, z), b = cars.avoid(x, z); return a && b ? (a.d < b.d ? a : b) : a ?? b; };
   trams.ring = (d) => sound.tramBell(d);
@@ -294,7 +297,7 @@ async function main() {
     } else player.yaw += Math.sin(total * 0.12) * dt * 0.018;
     if (metro.active && cellar) { underground(dt); adapt(dt); return; }
     const p = player, riding = p.mode === 'bike', want = air.now.rain < 0.5 && life.walkers > 0.35; if (dry !== want && people.hidden(seenBy, spot[0], spot[1])) dry = want;
-    const extra: Pose[] = [...cruise.update(dt, total), ...trams.update(dt, clock.hour, p, eye, cars.traffic.obstacles())]; cars.update(dt, clock.hour, seenBy, [{ x: p.x, z: p.z }, ...people.onFoot()], trams.traffic.sweeps()); if (!voyage.active && !tram.active && !sitting.active) cars.push(player, world, player.y); transit.update(eye.x, eye.z); if (dry) extra.push(busker); box.visible = dry;
+    const extra: Pose[] = [...cruise.update(dt, total), ...trams.update(dt, clock.hour, p, eye, cars.traffic.obstacles())]; cars.update(dt, clock.hour, seenBy, [{ x: p.x, z: p.z }, ...people.onFoot()], trams.traffic.sweeps()); extra.push(...buses.update(dt, eye)); if (!voyage.active && !tram.active && !sitting.active) cars.push(player, world, player.y); transit.update(eye.x, eye.z); if (dry) extra.push(busker); box.visible = dry;
     if (riding) ride.update(p.x, p.y, p.z, p.heading, p.lean, p.travelled, steering);
     // Jedno prawdziwe światło wędruje: lampion na najbliższym statku albo lampka roweru.
     lantern.intensity = 0;
@@ -353,6 +356,6 @@ async function main() {
   });
   const go = (t: string, bikeStart: boolean) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plate blue'; b.textContent = t; b.onclick = () => begin(bikeStart); return b; };
   $('actions').replaceChildren(go('Idę pieszo', false), go('Biorę rower', true)); $('actions').querySelector('button')?.focus();
-  if (import.meta.env.DEV) Object.assign(window, { P: { metro, descend, orloj, waitHour, guide, route, goRoute, tell, goStory, crowd, setWeather, sitting, tram, transit, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, cars, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
+  if (import.meta.env.DEV) Object.assign(window, { P: { metro, descend, orloj, waitHour, guide, route, goRoute, tell, goStory, crowd, setWeather, sitting, tram, transit, clock, scenery: () => scenery, air, scene, cam, renderer, player, world, graph, props, auto, people, trams, cars, buses, river, cruise, time: () => total, post: () => post, sky, scale: () => scale, pin(v: number) { pinned = true; scale = v; resize(); }, fps: () => frames, begin, behind: (v: boolean) => { behind = v; }, go(x: number, z: number, yaw: number, pitch = 0, y?: number) { [x, z] = world.freeSpot(x, z, y ?? world.groundAt(x, z, -1e9), 0.35); player.x = x; player.z = z; player.y = world.groundAt(x, z, y ?? -1e9); player.yaw = player.heading = yaw; player.pitch = pitch; } } });
 }
 main().catch(fail);

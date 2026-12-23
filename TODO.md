@@ -14,8 +14,7 @@ Kolejka, każdy punkt osobnym PR:
    wszystkie pozostałe posągi mostu, pomniki na placach i kościoły.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
-2. Autobusy 194 i 207.
-3. Wnioski trzech ekspertów, co dalej: `docs/next-steps.md`.
+2. Wnioski trzech ekspertów, co dalej: `docs/next-steps.md`.
 
 ## Nie blokuje
 
@@ -90,7 +89,11 @@ Kolejka, każdy punkt osobnym PR:
 - **Tramwaje** (`src/life/tramline.ts` ruch, `src/life/trams.ts` wygląd, `src/world/transit.ts` przystanki i sieć):
   linie, tory i przystanki są z OpenStreetMap. Umowne są częstotliwość, godziny nocne i dobór wagonów
   (T3 na 23, 41, 42 i co drugiej dwójce). Skrzyżowania rezerwuje się w całości (`findGates`), inaczej tramwaje
-  blokują się w kółko. Autobusów nie ma.
+  blokują się w kółko. 
+- **Autobusy** (`src/life/buses.ts`, `busline.ts`, `scripts/buses.ts`): linie 194 i 207 z OSM jadą w ruchu samochodowym
+  (`CarTraffic`), stają na prawdziwych przystankach, można do nich wsiąść. Barwy z ogólnej wiedzy, bez zdjęć wzorcowych. Silnik
+  brzmi jak samochód. Wyłącznik „Samochody” ich nie dotyczy.
+- **Letenská**: przejazd pod domem wycięty w `src/world/passages.ts`; wcześniej tramwaje przenikały tam przez ścianę.
 
 - **Lokale** (`src/life/venues.ts`): nazwy i ogródki są z mapy, ale kolory szyldów, markizy, liczba stolików
   i ich ustawienie są umowne. Około 14% lokali nie ma szyldu, bo nie znaleziono ściany od strony ulicy.

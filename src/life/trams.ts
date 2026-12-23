@@ -5,26 +5,29 @@ import { rng } from '../data/geo.ts';
 import type { CollisionWorld } from '../physics/collision.ts';
 import { merge, part, tube } from '../world/parts.ts';
 import type { Crowd, Pose } from './crowd.ts';
-import { TYPES, TramRide, TramTraffic } from './tramline.ts';
+import { TYPES, TramTraffic } from './tramline.ts';
 import type { Section, TramCar, TramType } from './tramline.ts';
 
 /** Wygląd tramwajów: Škoda 15T i Tatra T3 w barwach Pragi, z wnętrzem, drzwiami i wyświetlaczem linii. */
+const DOOR = 0.66;
 const paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.15 });
 const inner = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, emissive: '#ffdcae', emissiveIntensity: 0 });
 // Szyby bez `transparent`, bo osobny przebieg przezroczystości w cieniowaniu kątów kosztuje całą klatkę.
 const glass = new THREE.MeshStandardMaterial({ color: '#10161a', roughness: 0.04, metalness: 0.3, opacity: 0.55, transparent: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
 const beam = new THREE.MeshStandardMaterial({ color: '#fff6d8', emissive: '#ffe2b0', emissiveIntensity: 0 });
+export { paint, inner, glass, beam, DOOR };
 export const tramLights = (k: number) => { inner.emissiveIntensity = k * 0.22; beam.emissiveIntensity = k * 7; };
 const B = (w: number, h: number, d: number, r = 0) => (r ? new RoundedBoxGeometry(w, h, d, 3, r) : new THREE.BoxGeometry(w, h, d));
 
 interface Look { W: number; cap: number; round: number; levels: [number, number, number][]; glass: [number, number]; side: string[]; nose: string[]; pillar: string; seat: string; pole: string; lining: string }
 const RED = '#c5281c', BLACK = '#14171a', SILVER = '#a9adb0';
+const CREAM = '#efece4', busLook = (W: number): Look => ({ W, cap: 0.34, round: 6, levels: [[0.27, 0.05, 0.08], [0.36, 0, 0.02], [0.92, 0, 0], [1.0, 0, 0], [1.06, 0, 0.01], [2.36, 0.03, 0.08], [2.76, 0.05, 0.11], [2.9, 0.12, 0.17], [2.97, 0.35, 0.25], [3.0, W, 0.33]], glass: [4, 4], side: ['#1b1c1e', RED, RED, BLACK, BLACK, CREAM, CREAM, '#d3d2cc', '#c4c3bd'], nose: ['#1b1c1e', RED, RED, BLACK, BLACK, BLACK, RED, '#d3d2cc', '#c4c3bd'], pillar: BLACK, seat: '#8e2b26', pole: '#e2b433', lining: '#d9dad7' });
 const LOOK: Record<TramType['name'], Look> = {
+  bus: busLook(1.27), midi: busLook(1.2),
   // Poziomy: wysokość, zwężenie, cofnięcie czoła. Pasy barw liczone od dołu.
   '15T': { W: 1.23, cap: 1.15, round: 3.4, levels: [[0.16, 0.06, 0.2], [0.5, 0, 0.04], [0.64, 0, 0], [0.98, 0, 0.02], [1.12, 0, 0.05], [2.75, 0.05, 0.62], [2.95, 0.09, 0.74], [3.14, 0.2, 0.88], [3.3, 0.5, 1.1], [3.38, 1.23, 1.15]], glass: [4, 4], side: [RED, RED, SILVER, BLACK, BLACK, BLACK, '#d9dbda', '#63686c', '#55595c'], nose: [RED, RED, '#c6c9ca', BLACK, BLACK, BLACK, RED, '#8d2019', '#55595c'], pillar: BLACK, seat: '#a87443', pole: '#e2b433', lining: '#d5d7d6' },
   T3: { W: 1.25, cap: 1, round: 2.7, levels: [[0.3, 0.06, 0.12], [0.62, 0, 0.02], [1.32, 0, 0], [1.5, 0, 0], [1.62, 0, 0.03], [2.46, 0.06, 0.3], [2.7, 0.11, 0.4], [2.92, 0.32, 0.58], [3.05, 1.25, 0.95]], glass: [4, 4], side: ['#7c1613', '#b0201b', '#e9dfc6', '#e9dfc6', '#e9dfc6', '#e9dfc6', '#d9cfb6', '#b3aea1'], nose: ['#e9dfc6', '#b0201b', '#e9dfc6', '#e9dfc6', '#e9dfc6', '#e9dfc6', '#d9cfb6', '#b3aea1'], pillar: '#e9dfc6', seat: '#8f2a22', pole: '#c9c4b4', lining: '#ddd5bf' },
 };
-const DOOR = 0.66;
 interface Shape { half: number; nose: boolean; tail: boolean; doors: number[] }
 /** Punkt obrysu: k to 0 na boku i 1 na czole, sign rozróżnia przód i tył. */
 interface Rim { x: number; z: number; k: number; kind: 'wall' | 'pillar' | 'door' | 'cap' | 'edge' }
@@ -73,14 +76,14 @@ export function seatsOf(t: TramType): { u: number; side: number }[] {
   return out;
 }
 
-interface Part { body: THREE.BufferGeometry; room: THREE.BufferGeometry; panes: THREE.BufferGeometry | null; lights: THREE.BufferGeometry | null; leaves: { frame: THREE.BufferGeometry; pane: THREE.BufferGeometry }[] }
-function buildSection(t: TramType, c: Section): Part {
+export interface Part { body: THREE.BufferGeometry; room: THREE.BufferGeometry; panes: THREE.BufferGeometry | null; lights: THREE.BufferGeometry | null; leaves: { frame: THREE.BufferGeometry; pane: THREE.BufferGeometry }[] }
+export function buildSection(t: TramType, c: Section): Part {
   const l = LOOK[t.name], half = (c.to - c.from) / 2, mid = (c.from + c.to) / 2, own = t.name === 'T3', nose = own || c.from === 0, tail = own || c.to === t.len, z = (u: number) => mid - u;
   const doors = t.doors.filter((d) => d > c.from && d < c.to).map(z), s: Shape = { half, nose, tail, doors }, F = t.floor, L = half * 2, l2: THREE.BufferGeometry[] = [], room: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [];
   const out = shell(l, s, false), lin = shell(l, s, true), top = l.levels[l.levels.length - 1][0], drop = (x: number) => l.cap * (1 - (1 - Math.abs(x / l.W) ** l.round) ** (1 / l.round));
   // Podwozie i wózki.
   l2.push(part(B(l.W * 1.7, 0.2, L - (nose ? 0.9 : 0.1) - (tail ? 0.9 : 0.1)), '#1c1d1f', { p: [0, F - 0.16, ((tail ? 0.9 : 0.1) - (nose ? 0.9 : 0.1)) / 2] }));
-  for (const u of [c.a, c.b]) if (u > c.from && u < c.to) for (const d of [-0.93, 0.93]) for (const x of [-0.72, 0.72]) l2.push(part(new THREE.CylinderGeometry(0.33, 0.33, 0.13, 18), '#4d4f52', { p: [x, 0.33, z(u) + d], r: [0, 0, Math.PI / 2] }), part(new THREE.CylinderGeometry(0.12, 0.12, 0.15, 12), '#26282b', { p: [x, 0.33, z(u) + d], r: [0, 0, Math.PI / 2] }));
+  const wheels = t.name === 'T3' || t.name === '15T'; if (wheels) for (const u of [c.a, c.b]) if (u > c.from && u < c.to) for (const d of [-0.93, 0.93]) for (const x of [-0.72, 0.72]) l2.push(part(new THREE.CylinderGeometry(0.33, 0.33, 0.13, 18), '#4d4f52', { p: [x, 0.33, z(u) + d], r: [0, 0, Math.PI / 2] }), part(new THREE.CylinderGeometry(0.12, 0.12, 0.15, 12), '#26282b', { p: [x, 0.33, z(u) + d], r: [0, 0, Math.PI / 2] }));
   if (!own && !tail) l2.push(...[-1, 1].map((x) => part(B(0.05, 2.5, 0.46), '#25272a', { p: [x * (l.W - 0.09), 1.75, -half - 0.15] })), part(B(l.W * 1.9, 0.05, 0.46), '#25272a', { p: [0, 3.05, -half - 0.15] }));
   if (!own && !tail) room.push(part(B(l.W * 1.8, 0.04, 0.6), '#6f7377', { p: [0, F, -half - 0.15] }));
   if (nose) for (const x of [-1, 1]) {
@@ -98,7 +101,8 @@ function buildSection(t: TramType, c: Section): Part {
   for (const q of seatsOf(t)) if (q.u > c.from && q.u < c.to) room.push(part(B(0.44, 0.06, 0.42, 0.02), l.seat, { p: [-q.side, F + 0.44, z(q.u)] }), part(B(0.44, 0.52, 0.05, 0.02), l.seat, { p: [-q.side, F + 0.73, z(q.u) - 0.22], r: [-0.12, 0, 0] }), part(B(0.05, 0.42, 0.3), '#4a4d50', { p: [-q.side, F + 0.21, z(q.u)] }));
   for (const d of doors) for (const e of [-0.8, 0.8]) if (Math.abs(d + e) < half - 0.4) room.push(tube([[-0.86, F, d + e], [-0.86, F + 2.05, d + e]], 0.018, l.pole));
   for (const x of [-0.5, 0.5]) room.push(tube([[x, F + 1.95, -half + 1.4], [x, F + 1.95, half - (nose ? 2.3 : 0.5)]], 0.016, l.pole));
-  if (nose && (own ? c.from === 0 : true)) room.push(part(B(l.W * 1.8, 1.05, 0.05), '#34373a', { p: [0, F + 0.52, half - 2.15] }), part(B(1.7, 0.5, 0.45, 0.1), '#2a2c2f', { p: [0, F + 0.75, half - 0.95] }), part(B(0.5, 0.95, 0.12, 0.04), '#1f2022', { p: [0.15, F + 0.75, half - 1.85] }));
+  if (nose && (own ? c.from === 0 : true)) room.push(part(B(wheels ? l.W * 1.8 : 1.15, 1.05, 0.05), '#34373a', { p: [wheels ? 0 : 0.6, F + 0.52, half - 2.15] }), part(B(wheels ? 1.7 : 1.05, 0.5, 0.45, 0.1), '#2a2c2f', { p: [wheels ? 0 : 0.58, F + 0.75, half - 0.95] }), part(B(0.5, 0.95, 0.12, 0.04), '#1f2022', { p: [0.15, F + 0.75, half - 1.85] }));
+  if (nose && !wheels) room.push(part(B(0.95, 0.62, 0.42, 0.05), '#2a2c2f', { p: [0.55, F + 0.31, half - 0.9] }), part(B(0.05, 1.05, 1.2), '#34373a', { p: [0.05, F + 0.52, half - 1.55] }));
   room.push(part(B(0.16, 0.03, L - 2.6), '#ffffff', { p: [0, top - 0.24, 0] }));
   // Skrzydła drzwi: przednie i tylne rozsuwają się osobno.
   const lo = Math.max(F, l.levels[1][0]) - 0.02, hi = l.levels[l.glass[1] + 1][0], H = hi - lo, lower = own ? '#b0201b' : RED, frame = own ? '#b0201b' : BLACK;
@@ -111,13 +115,13 @@ function buildSection(t: TramType, c: Section): Part {
 }
 
 /** Wyświetlacze wszystkich linii w jednej teksturze: pomarańczowe diody Škody i niebieska tabliczka Tatry. */
-class Boards {
+export class Boards {
   readonly mat: THREE.MeshStandardMaterial; private readonly row = new Map<string, number>(); private readonly n: number; private readonly plain: Record<string, THREE.BufferGeometry> = {};
-  constructor(lines: CityData['lines']) {
+  constructor(lines: { ref: string; to: string }[]) {
     for (const l of lines) { const k = `${l.ref}|${l.to}`; if (!this.row.has(k)) this.row.set(k, this.row.size); } this.n = this.row.size;
     const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 640; c.height = 96 * this.n;
     for (const [k, i] of this.row) {
-      const [ref, to] = k.split('|'), y = i * 96; g.fillStyle = '#0b0c0d'; g.fillRect(0, y, 512, 96); g.fillStyle = '#ff8a24'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = "700 74px 'Courier New', monospace"; g.fillText(ref, 14, y + 51); g.font = "700 40px 'Courier New', monospace"; g.textAlign = 'center'; g.fillText(to, 310, y + 50, 380);
+      const [ref, to] = k.split('|'), y = i * 96; g.fillStyle = '#0b0c0d'; g.fillRect(0, y, 512, 96); g.fillStyle = '#ff8a24'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = "700 74px 'Courier New', monospace"; g.fillText(ref, 14, y + 51); const left = 30 + g.measureText(ref).width; g.font = "700 40px 'Courier New', monospace"; g.textAlign = 'center'; g.fillText(to, (left + 504) / 2, y + 50, 500 - left);
       // Siatka ciemnych linii rozbija litery na diody.
       g.fillStyle = 'rgba(8,9,10,0.5)'; for (let x = 0; x < 512; x += 4) g.fillRect(x, y, 1, 96); for (let q = 0; q < 96; q += 4) g.fillRect(0, y + q, 512, 1);
       g.fillStyle = '#17458f'; g.fillRect(512, y, 128, 96); g.fillStyle = '#ffffff'; g.font = "700 78px 'Helvetica Neue', Arial, sans-serif"; g.fillText(ref, 576, y + 52, 112);
@@ -128,16 +132,16 @@ class Boards {
     const key = `${t.name}|${ref}|${to}`; if (this.plain[key]) return this.plain[key];
     const i = this.row.get(`${ref}|${to}`) ?? 0, quad = (w: number, h: number, u0: number, u1: number, p: [number, number, number], r: [number, number, number]) => { const g = part(new THREE.PlaneGeometry(w, h), '#fff', { p, r }), uv = g.getAttribute('uv'); for (let k = 0; k < uv.count; k++) uv.setXY(k, (u0 + uv.getX(k) * (u1 - u0)) / 640, 1 - (i + 1 - uv.getY(k)) / this.n); return g; };
     const half = (t.sections[0].to - t.sections[0].from) / 2;
-    return (this.plain[key] = t.name === 'T3' ? merge([quad(0.42, 0.3, 512, 640, [0, 2.68, half - 0.32], [-0.2, 0, 0]), quad(0.36, 0.27, 512, 640, [-1.265, 1.95, half - 3.4], [0, -Math.PI / 2, 0])]) : merge([quad(1.35, 0.25, 0, 512, [0, 2.56, half - 0.5], [-0.33, 0, 0]), quad(1.05, 0.2, 0, 512, [-1.245, 2.58, half - 3.65], [0, -Math.PI / 2, 0])]));
+    return (this.plain[key] = t.name === 'T3' ? merge([quad(0.42, 0.3, 512, 640, [0, 2.68, half - 0.32], [-0.2, 0, 0]), quad(0.36, 0.27, 512, 640, [-1.265, 1.95, half - 3.4], [0, -Math.PI / 2, 0])]) : t.name !== '15T' ? merge([quad(1.7, 0.3, 0, 512, [0, 2.57, half - 0.075], [-0.07, 0, 0]), quad(1.2, 0.22, 0, 512, [-t.half - 0.004, 2.56, half - 3], [0, -Math.PI / 2, 0])]) : merge([quad(1.35, 0.25, 0, 512, [0, 2.56, half - 0.5], [-0.33, 0, 0]), quad(1.05, 0.2, 0, 512, [-1.245, 2.58, half - 3.65], [0, -Math.PI / 2, 0])]));
   }
 }
 
 interface View { type: TramType; root: THREE.Group; sections: { g: THREE.Group; leaves: THREE.Group[] }[]; board: THREE.Mesh; riders: { pose: Pose; u: number; side: number }[]; tram: TramCar | null }
 export class Trams {
-  readonly object = new THREE.Group(); readonly traffic: TramTraffic; readonly ride: TramRide;
-  private readonly boards: Boards; private readonly parts: Record<TramType['name'], Part[]>; private readonly views: View[] = []; private readonly people: Crowd['people']; private readonly adults: number[]; private danger: [number, number][] = [];
+  readonly object = new THREE.Group(); readonly traffic: TramTraffic;
+  private readonly boards: Boards; private readonly parts: Partial<Record<TramType['name'], Part[]>>; private readonly views: View[] = []; private readonly people: Crowd['people']; private readonly adults: number[]; private danger: [number, number][] = [];
   constructor(city: CityData, world: CollisionWorld, people: Crowd['people'], hour: number) {
-    this.traffic = new TramTraffic(city.lines, (x, z) => world.groundAt(x, z, 1e9), hour); this.ride = new TramRide(this.traffic, world); this.boards = new Boards(city.lines); this.people = people;
+    this.traffic = new TramTraffic(city.lines, (x, z) => world.groundAt(x, z, 1e9), hour); this.boards = new Boards(city.lines); this.people = people;
     this.adults = people.map((p, i) => ({ i, n: p.name })).filter((p) => !/Child/.test(p.n)).map((p) => p.i);
     this.parts = { '15T': TYPES['15T'].sections.map((c) => buildSection(TYPES['15T'], c)), T3: TYPES.T3.sections.map((c) => buildSection(TYPES.T3, c)) };
     for (const t of Object.values(TYPES)) this.view(t);
@@ -146,7 +150,7 @@ export class Trams {
   set ring(f: (d: number) => void) { this.traffic.ring = f; }
   private view(type: TramType): View {
     const root = new THREE.Group(), mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => { const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = m !== glass; if (m === glass) q.renderOrder = 2; return q; };
-    const sections = this.parts[type.name].map((p) => { const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(mesh(p.body, paint, true), mesh(p.room, inner, false)); if (p.panes) g.add(mesh(p.panes, glass, false)); if (p.lights) g.add(mesh(p.lights, beam, false)); const leaves = p.leaves.map((q) => { const e = new THREE.Group(); e.add(mesh(q.frame, paint, false), mesh(q.pane, glass, false)); g.add(e); return e; }); root.add(g); return { g, leaves }; });
+    const sections = this.parts[type.name]!.map((p) => { const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(mesh(p.body, paint, true), mesh(p.room, inner, false)); if (p.panes) g.add(mesh(p.panes, glass, false)); if (p.lights) g.add(mesh(p.lights, beam, false)); const leaves = p.leaves.map((q) => { const e = new THREE.Group(); e.add(mesh(q.frame, paint, false), mesh(q.pane, glass, false)); g.add(e); return e; }); root.add(g); return { g, leaves }; });
     const board = new THREE.Mesh(new THREE.BufferGeometry(), this.boards.mat); sections[0].g.add(board); root.visible = false; board.visible = false; this.object.add(root); const v: View = { type, root, sections, board, riders: [], tram: null }; this.views.push(v); return v;
   }
   private assign(v: View, t: TramCar) {

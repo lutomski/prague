@@ -21,7 +21,7 @@ npm run build    # production site in dist/
 | `W A S D` | move |
 | mouse | look around |
 | `Shift` | go faster |
-| `E` | get on or off a bike, tram, metro or river boat, sit down or stand up |
+| `E` | get on or off a bike, tram, bus, metro or river boat, sit down or stand up |
 | `E` with the Orloj story open | skip to the next full hour and watch the apostles |
 | `B` | bicycle bell |
 | `H` | read the story of the place you are looking at |

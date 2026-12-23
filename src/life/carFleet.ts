@@ -6,6 +6,7 @@ import type { View } from '../world/parts.ts';
 import { buildCar, buildWheel, coarse } from './carModels.ts';
 import type { CarModel } from './carModels.ts';
 import { FLEET } from './carTypes.ts';
+import type { CarType } from './carTypes.ts';
 import type { Parked } from './parked.ts';
 import { CarTraffic } from './cars.ts';
 import type { Car, OnFoot } from './cars.ts';
@@ -37,11 +38,11 @@ const parts = (s: Set3) => [s.paint, s.trim, s.glass, s.head, s.tail, s.mark];
 /** Do karty graficznej idzie tylko zajęta część bufora. */
 function sent(g: THREE.InstancedMesh) { for (const [a, k] of [[g.instanceMatrix, 16], [g.instanceColor, 3]] as [THREE.InstancedBufferAttribute | null, number][]) if (a && g.count) { a.clearUpdateRanges(); a.addUpdateRange(0, g.count * k); a.needsUpdate = true; } }
 export class Cars {
-  readonly object = new THREE.Group(); readonly traffic: CarTraffic; private readonly models: CarModel[]; private readonly sets: Set3[][]; private readonly wheels: THREE.InstancedMesh[]; private readonly drivers: THREE.InstancedMesh[]; private readonly plates: THREE.InstancedMesh; private readonly row: THREE.InstancedBufferAttribute; private readonly beams: THREE.InstancedMesh; private night = 0; private day = 1; private danger: { x: number; z: number; r: number }[] = []; private readonly spin = new Map<Car, number>(); private readonly tilt = new Map<Car, { v: number; a: number }>();
+  readonly object = new THREE.Group(); readonly traffic: CarTraffic; private readonly models: CarModel[]; private readonly sets: Set3[][]; private readonly wheels: THREE.InstancedMesh[]; private readonly drivers: THREE.InstancedMesh[]; private readonly plates: THREE.InstancedMesh; private readonly row: THREE.InstancedBufferAttribute; private readonly beams: THREE.InstancedMesh; private night = 0; private day = 1; private danger: { x: number; z: number; still: boolean }[] = []; private readonly spin = new Map<Car, number>(); private readonly tilt = new Map<Car, { v: number; a: number }>();
   private readonly still: { c: Parked; i: number; body: THREE.Matrix4; wheels: THREE.Matrix4[]; color: THREE.Color }[] = []; private readonly max: number[];
   constructor(city: CityData, world: CollisionWorld, hour: number, on = true, parked: readonly Parked[] = []) {
     this.max = FLEET.map((t) => MAX + parked.filter((c) => c.type === t).length); const total = this.max.reduce((a, b) => a + b, 0);
-    this.traffic = new CarTraffic(city.drives, (x, z) => world.groundAt(x, z, 1e9), hour); this.traffic.on = on;
+    this.traffic = new CarTraffic(city.drives, (x, z) => world.groundAt(x, z, 1e9), hour, city.buses); this.traffic.on = on;
     const inst = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast = false, tint = false) => { const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.frustumCulled = false; q.castShadow = cast; q.receiveShadow = m !== glass && !(m instanceof THREE.MeshBasicMaterial); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (tint) q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); if (m === glass) q.renderOrder = 2; this.object.add(q); return q; };
     const marks = badges();
     this.models = FLEET.map(buildCar); this.drivers = this.models.map((m) => inst(m.driver, trim, MAX));
@@ -61,10 +62,10 @@ export class Cars {
   get nearest(): number { return this.traffic.nearest; }
   lights(k: number) { this.night = k; this.day = 1 - k; }
   /** Przechodzień przy jadącym aucie: kierunek ucieczki i odległość, liczona jak przy tramwaju. */
-  avoid = (x: number, z: number): { x: number; z: number; d: number } | null => { let d = 1.5, a = 0, b = 0; for (const p of this.danger) { const e = Math.hypot(x - p.x, z - p.z); if (e < d) { d = e; a = x - p.x; b = z - p.z; } } return d < 1.5 ? { x: a / (d || 1), z: b / (d || 1), d: d + 0.9 } : null; };
+  avoid = (x: number, z: number): { x: number; z: number; d: number; still: boolean } | null => { let d = 1.5, a = 0, b = 0, still = false; for (const p of this.danger) { const e = Math.hypot(x - p.x, z - p.z); if (e < d) { d = e; a = x - p.x; b = z - p.z; still = p.still; } } return d < 1.5 ? { x: a / (d || 1), z: b / (d || 1), d: d + 0.9, still } : null; };
   /** Wypycha gracza z nadwozia na najbliższy bok. */
   push(p: { x: number; z: number }, world: CollisionWorld, y: number) {
-    for (const c of this.traffic.cars) { const q = this.traffic.pose(c), dx = p.x - q.x, dz = p.z - q.z; if (dx * dx + dz * dz > 16) continue; const s = Math.sin(q.yaw), k = Math.cos(q.yaw), along = dx * s + dz * k, side = dx * k - dz * s, mid = (c.type.base / 2 + c.type.nose) - c.type.len / 2, l = Math.abs(along - mid) - c.type.len / 2 - 0.3, w = Math.abs(side) - c.type.width / 2 - 0.3; if (l > 0 || w > 0) continue;
+    for (const c of this.traffic.cars) { const q = this.traffic.pose(c), dx = p.x - q.x, dz = p.z - q.z; if (dx * dx + dz * dz > (c.type.len / 2 + 2.5) ** 2) continue; const s = Math.sin(q.yaw), k = Math.cos(q.yaw), along = dx * s + dz * k, side = dx * k - dz * s, mid = (c.type.base / 2 + c.type.nose) - c.type.len / 2, l = Math.abs(along - mid) - c.type.len / 2 - 0.3, w = Math.abs(side) - c.type.width / 2 - 0.3; if (l > 0 || w > 0) continue;
       const m = w > l ? { a: 0, b: -w * (side < 0 ? -1 : 1) } : { a: -l * (along < mid ? -1 : 1), b: 0 }, x = p.x + s * m.a + k * m.b, z = p.z + k * m.a - s * m.b; if (!world.blocked(x, z, y)) { p.x = x; p.z = z; } }
   }
   update(dt: number, hour: number, eye: View, walkers: readonly OnFoot[], trams: readonly Sweep[]) {
@@ -73,8 +74,8 @@ export class Cars {
     for (const c of this.spin.keys()) if (!T.cars.includes(c)) { this.spin.delete(c); this.tilt.delete(c); }
     for (const c of T.cars) {
       const q = T.pose(c), far = Math.hypot(q.x - eye.x, q.z - eye.z), turn = (this.spin.get(c) ?? 0) + (c.v * dt) / c.type.wheel; this.spin.set(c, turn % (Math.PI * 2));
-      if (far < 70) for (let u = -(c.v > 0.4 ? 1 + c.v * 0.9 : 0); u <= c.type.len; u += 1) this.danger.push({ x: c.path.x(c.s - u), z: c.path.z(c.s - u), r: 1.5 });
-      const i = FLEET.indexOf(c.type); if (far > REACH || !seen(eye, q.x, q.z, 16) || people[i] >= MAX) continue; const l = levelAt(far), set = this.sets[i][l], model = this.models[i], j = n[i][l]++;
+      if (far < 135) for (let u = -(c.v > 0.4 ? 1 + c.v * 0.9 : 0); u <= c.type.len; u += 1) for (const e of c.bus ? [-0.6, 0.6] : [0]) this.danger.push({ x: c.path.x(c.s - u) + Math.cos(q.yaw) * e, z: c.path.z(c.s - u) - Math.sin(q.yaw) * e, still: c.v < 0.4 });
+      const i = FLEET.indexOf(c.type as CarType); if (i < 0 || far > REACH || !seen(eye, q.x, q.z, 16) || people[i] >= MAX) continue; const l = levelAt(far), set = this.sets[i][l], model = this.models[i], j = n[i][l]++;
       // Nadwozie lekko nurkuje przy hamowaniu i unosi się przy ruszaniu.
       const s = this.tilt.get(c) ?? { v: c.v, a: 0 }; if (dt > 0) s.a += (Math.max(-3, Math.min(3, (c.v - s.v) / dt)) - s.a) * (1 - Math.exp(-dt * 4)); s.v = c.v; this.tilt.set(c, s);
       O.position.set(q.x, q.y + 0.02, q.z); O.rotation.set(q.pitch - s.a * 0.006, q.yaw, 0); O.updateMatrix(); for (const g of parts(set)) g.setMatrixAt(j, O.matrix); if (far < 60) this.drivers[i].setMatrixAt(people[i]++, O.matrix);

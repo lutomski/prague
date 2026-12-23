@@ -80,7 +80,7 @@ export class People {
   /** Krzesło gracza: nikt na nim nie usiądzie, dopóki gracz siedzi. */
   reserved: Seat | null = null;
   /** Tramwaj w pobliżu: kierunek ucieczki i odległość od osi wagonu. */
-  avoid: ((x: number, z: number) => { x: number; z: number; d: number } | null) | null = null;
+  avoid: ((x: number, z: number) => { x: number; z: number; d: number; still?: boolean } | null) | null = null;
   taken(s: Seat): boolean { return this.still.some((p) => p.out && p.circle < 0 && p.x === s.x && p.z === s.z); }
   weather(walkers: number, seats: number, rain: number, snow = false) { this.walkersOut = walkers; this.seatsOut = seats; this.rain = rain; this.snow = snow; }
   private show(w: Walker, i: number, eye: View) {
@@ -185,8 +185,8 @@ export class People {
           w.frame += dt * (c.people[w.who].clips[w.clip][3] ?? 4); this.show(w, i, eye); return;
         }
         w.gait = lead.gait; change(w, w.gait); w.y = lead.y; w.yaw = turn(w.yaw, lead.yaw, 1 - Math.exp(-dt * 6));
-        // Gdzie jest za ciasno, druga osoba idzie krok za pierwszą.
-        const tight = this.world.blocked(lead.x + s, lead.z + q, w.y), tx = tight ? lead.x - Math.sin(lead.yaw) * 0.85 : lead.x + s, tz = tight ? lead.z - Math.cos(lead.yaw) * 0.85 : lead.z + q;
+        // Gdzie jest za ciasno albo stoi pojazd, druga osoba idzie krok za pierwszą.
+        const tight = this.world.blocked(lead.x + s, lead.z + q, w.y) || !!this.avoid?.(lead.x + s, lead.z + q), tx = tight ? lead.x - Math.sin(lead.yaw) * 0.85 : lead.x + s, tz = tight ? lead.z - Math.cos(lead.yaw) * 0.85 : lead.z + q;
         const px = w.x, pz = w.z, gap = Math.hypot(tx - w.x, tz - w.z);
         if (gap > 4 && (fresh || (this.hidden(eye, w.x, w.z) && this.hidden(eye, tx, tz)))) { w.x = tx; w.z = tz; }
         else { const k = Math.min(1 - Math.exp(-dt * 5), (2.6 * dt) / (gap || 1)); w.x += (tx - w.x) * k; w.z += (tz - w.z) * k; w.frame += this.stride(w, Math.hypot(w.x - px, w.z - pz)); }
@@ -195,8 +195,8 @@ export class People {
       const far = Math.hypot(w.x - eye.x, w.z - eye.z);
       if (fresh ? far > REACH : far > REACH && this.hidden(eye, w.x, w.z)) this.place(w, eye, fresh);
       if (w.spot || w.back) { this.audience(w, i, dt, player); this.show(w, i, eye); return; }
-      // Przed tramwajem czekają, a kto stoi za blisko, odsuwa się.
-      const near = this.avoid?.(w.x, w.z) ?? null, ahead = this.avoid?.(w.x + Math.sin(w.yaw) * 0.5, w.z + Math.cos(w.yaw) * 0.5) ?? null, halt = !!ahead && (!near || ahead.d < near.d);
+      // Stojące auto obchodzą bokiem. Przed tramwajem czekają, a kto stoi za blisko, odsuwa się.
+      const at = this.avoid?.(w.x, w.z) ?? null, ahead = this.avoid?.(w.x + Math.sin(w.yaw) * 0.5, w.z + Math.cos(w.yaw) * 0.5) ?? null, halt = !!ahead && !ahead.still && (!at || ahead.d < at.d), near = at ?? (ahead?.still ? ahead : null);
       const e = g.edges[w.edge]; const lone = !this.walkers[i + 1] || this.walkers[i + 1].friend !== i, sight = this.sightFrom(w); w.habit.update(dt, { pair: !lone, wet: (w.raise ?? 0) > 0 || this.rain > 0.2, clear: !near && !halt && e.kind === 'ped' && !this.avoid?.(w.x + 1.5, w.z) && !this.avoid?.(w.x - 1.5, w.z), sight: !!sight, bag: !!w.bag });
       if (w.habit.act !== 'go' && !near) { this.act(w, i, sight, lone, dt, player); this.show(w, i, eye); return; }
       change(w, w.gait); const step = halt ? 0 : w.speed * w.habit.pace * dt;
@@ -206,7 +206,7 @@ export class People {
       // Ustępują drogi graczowi, odchylając się w bok.
       let tx = p.x, tz = p.z; const dx = tx - player.x, dz = tz - player.z, d = Math.hypot(dx, dz) || 1;
       if (d < 1.7) { const k = (1.7 - d) * 0.9, sx = -dz / d, sz = dx / d; tx += (dx / d) * k * 0.6 + sx * k; tz += (dz / d) * k * 0.6 + sz * k; }
-      if (near) { tx = w.x + near.x * (2.45 - near.d); tz = w.z + near.z * (2.45 - near.d); } else if (halt) { tx = w.x; tz = w.z; }
+      if (near) { tx = w.x + near.x * (2.45 - near.d); tz = w.z + near.z * (2.45 - near.d); if (near.still) { const a = g.nodes[q.a], b = g.nodes[q.b], along = ((b.z - a.z) * near.x - (b.x - a.x) * near.z) * w.dir / q.len, s = Math.abs(along) > 0.25 ? Math.sign(along) : w.side; tx -= near.z * s; tz += near.x * s; } } else if (halt) { tx = w.x; tz = w.z; }
       const k = 1 - Math.exp(-dt * 3.2), px = w.x, pz = w.z;
       let mx = (tx - w.x) * k, mz = (tz - w.z) * k; const L = Math.hypot(mx, mz), cap = w.speed * 1.6 * Math.max(0.12, w.habit.pace) * dt;
       if (L > cap) { mx *= cap / L; mz *= cap / L; }

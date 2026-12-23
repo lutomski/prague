@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CityData } from '../data/types.ts';
 import { unpack } from '../data/geo.ts';
 import type { CollisionWorld } from '../physics/collision.ts';
-import type { TramTraffic } from '../life/tramline.ts';
+import type { Path, TramTraffic } from '../life/tramline.ts';
 import { merge, part, tube } from './parts.ts';
 
 /** Przystanki z prawdziwymi nazwami i liniami, sieć trakcyjna i wejścia do metra. */
@@ -20,22 +20,22 @@ function board(list: { at: Sign; draw: (g: CanvasRenderingContext2D) => void; w:
 }
 function fit(g: CanvasRenderingContext2D, s: string, x: number, y: number, w: number, px: number, weight = 700) { do g.font = `${weight} ${px}px 'Helvetica Neue', Arial, sans-serif`; while (g.measureText(s).width > w && --px > 10); g.fillText(s, x, y); }
 
-export function createTransit(city: CityData, world: CollisionWorld, traffic: TramTraffic): { object: THREE.Group; update(x: number, z: number): void } {
+export function createTransit(city: CityData, world: CollisionWorld, traffic: TramTraffic, buses: { ref: string; stops: { n: string; s: number }[]; path: Path }[] = []): { object: THREE.Group; update(x: number, z: number): void } {
   const object = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }), solid: THREE.BufferGeometry[] = [], signs: Parameters<typeof board>[0] = [];
   // Jeden słupek na peron: linie, które stają w tym samym miejscu, dzielą tablicę.
-  const stops: { n: string; x: number; z: number; yaw: number; refs: Set<string> }[] = [];
-  for (const l of traffic.runs) for (const s of l.stops) { const p = l.path, x = p.x(s.s), z = p.z(s.s), yaw = Math.atan2(p.x(s.s + 1) - p.x(s.s - 1), p.z(s.s + 1) - p.z(s.s - 1)), same = stops.find((q) => q.n === s.n && Math.hypot(q.x - x, q.z - z) < 25 && Math.cos(q.yaw - yaw) > 0.5); if (same) same.refs.add(l.ref); else stops.push({ n: s.n, x, z, yaw, refs: new Set([l.ref]) }); }
+  const stops: { n: string; x: number; z: number; yaw: number; bus: boolean; refs: Set<string> }[] = [];
+  for (const [l, bus] of [...traffic.runs.map((q) => [q, false] as const), ...buses.map((q) => [q, true] as const)]) for (const s of l.stops) { const p = l.path, x = p.x(s.s), z = p.z(s.s), yaw = Math.atan2(p.x(s.s + 1) - p.x(s.s - 1), p.z(s.s + 1) - p.z(s.s - 1)), same = stops.find((q) => q.bus === bus && q.n === s.n && Math.hypot(q.x - x, q.z - z) < 25 && Math.cos(q.yaw - yaw) > 0.5); if (same) same.refs.add(l.ref); else stops.push({ n: s.n, x, z, yaw, bus, refs: new Set([l.ref]) }); }
   const tracks = traffic.runs.map((l) => l.path), onTrack = (x: number, z: number, m: number) => near.get(`${Math.floor(x / 6)},${Math.floor(z / 6)}`)?.some(([a, b]) => Math.hypot(a - x, b - z) < m) ?? false, near = new Map<string, [number, number][]>();
   for (const p of tracks) for (let s = 0; s < p.len; s += 2) { const x = p.x(s), z = p.z(s); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = `${Math.floor(x / 6) + i},${Math.floor(z / 6) + j}`; (near.get(k) ?? near.set(k, []).get(k)!).push([x, z]); } }
   for (const s of stops) {
-    let at: [number, number] | null = null; for (const off of [2.5, 2.9, 3.4, 4.2]) { for (const back of [-0.6, 1.2, 3, -2]) { const x = s.x - Math.cos(s.yaw) * off - Math.sin(s.yaw) * back, z = s.z + Math.sin(s.yaw) * off - Math.cos(s.yaw) * back; if (!world.blocked(x, z, world.groundAt(x, z, 1e9)) && !onTrack(x, z, 2.1)) { at = [x, z]; break; } } if (at) break; }
+    let at: [number, number] | null = null; for (const off of s.bus ? [2, 2.4, 2.9, 3.5, 4.2] : [2.5, 2.9, 3.4, 4.2]) { for (const back of [-0.6, 1.2, 3, -2]) { const x = s.x - Math.cos(s.yaw) * off - Math.sin(s.yaw) * back, z = s.z + Math.sin(s.yaw) * off - Math.cos(s.yaw) * back; if (!world.blocked(x, z, world.groundAt(x, z, 1e9)) && !onTrack(x, z, 2.1)) { at = [x, z]; break; } } if (at) break; }
     if (!at) continue; const y = world.groundAt(at[0], at[1], 1e9), m = new THREE.Matrix4().makeRotationY(s.yaw).setPosition(at[0], y, at[1]);
     solid.push(merge([part(new THREE.BoxGeometry(0.14, 2.2, 0.12), '#c9281d', { p: [0, 1.1, 0] }), part(new THREE.BoxGeometry(0.72, 0.82, 0.13), '#c9281d', { p: [0, 2.58, 0] }), part(new THREE.BoxGeometry(0.4, 0.5, 0.15), '#c9281d', { p: [0, 1.35, 0] }), part(new THREE.BoxGeometry(0.34, 0.44, 0.16), '#f1efe8', { p: [0, 1.35, 0] })]).applyMatrix4(m)); world.addPost(at[0], at[1], 0.18);
     const refs = [...s.refs].sort((a, b) => +a - +b);
     signs.push({ at: { x: at[0], y, z: at[1], yaw: s.yaw }, w: 0.66, h: 0.76, lift: 2.2, draw(g) {
       g.fillStyle = '#23272b'; g.fillRect(0, 0, SW, SH); g.fillStyle = '#ffffff'; g.fillRect(14, 14, 92, 92); g.fillStyle = '#1c5fae'; g.fillRect(19, 19, 82, 82); g.fillStyle = '#ffffff'; g.fillRect(28, 28, 64, 64);
-      g.fillStyle = '#16181a'; g.fillRect(36, 48, 48, 28); g.fillRect(42, 78, 10, 6); g.fillRect(68, 78, 10, 6); g.fillRect(52, 38, 16, 3); g.fillRect(59, 38, 2, 10); g.fillStyle = '#ffffff'; for (const x of [40, 51, 62, 73]) g.fillRect(x, 53, 8, 10);
-      g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffffff'; fit(g, 'TRAM', 120, 44, 120, 34); g.fillStyle = '#c9281d'; g.fillRect(120, 72, 118, 6);
+      g.fillStyle = '#16181a'; g.fillRect(36, 48, 48, 28); g.fillRect(42, 78, 10, 6); g.fillRect(68, 78, 10, 6); if (!s.bus) { g.fillRect(52, 38, 16, 3); g.fillRect(59, 38, 2, 10); } g.fillStyle = '#ffffff'; for (const x of [40, 51, 62, 73]) g.fillRect(x, 53, 8, 10);
+      g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffffff'; fit(g, s.bus ? 'BUS' : 'TRAM', 120, 44, 120, 34); g.fillStyle = '#c9281d'; g.fillRect(120, 72, 118, 6);
       g.fillStyle = '#ffffff'; fit(g, s.n, 14, 142, SW - 28, 40); const day = refs.filter((r) => !/^9/.test(r)), night = refs.filter((r) => /^9/.test(r)), row = (l: string[], y: number, bg: string) => l.forEach((r, i) => { const w = Math.min(44, (SW - 24) / l.length); g.fillStyle = bg; g.fillRect(14 + i * w, y, w - 5, 38); g.fillStyle = '#ffffff'; g.textAlign = 'center'; fit(g, r, 14 + i * w + (w - 5) / 2, y + 20, w - 9, 24); }); row(day, 178, '#8d1a14'); row(night, 226, '#1d3f73');
     } });
   }
