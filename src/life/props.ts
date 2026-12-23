@@ -9,7 +9,8 @@ import type { Materials } from '../world/materials.ts';
 import type { View } from '../world/parts.ts';
 import { Field, merge, part, tube } from '../world/parts.ts';
 import { bridgeStatues } from '../landmarks/bridges.ts';
-import { PARTS, createBridgeSculptures, footprint, isOwnSculpture, sculptureSites } from '../landmarks/bridgeSculptures.ts';
+import { PARTS, createBridgeSculptures, footprint, sculptureSites } from '../landmarks/bridgeSculptures.ts';
+import { createBridgeSaints, decodeSaints, saintPosts, saintSites } from '../landmarks/bridgeSaints.ts';
 import { COLUMN, createMarianColumn } from '../landmarks/marianColumn.ts';
 import type { Lamp } from '../world/lamplight.ts';
 import type { WalkGraph } from './walkGraph.ts';
@@ -36,7 +37,7 @@ export interface Props { object: THREE.Group; seats: Seat[]; bikes: (ParkedBike 
 
 /** Rzeczy stojące na ulicach: latarnie, ławki, ogródki kawiarni, posągi i stojaki z rowerami. */
 export async function createProps(city: CityData, world: CollisionWorld, graph: WalkGraph, mat: Materials, start: P2): Promise<Props> {
-  const [own, lamp, set, statue, bench] = await Promise.all([sculptures(), model('street_lamp_01'), model('outdoor_table_chair_set_01'), model('gothic_statue'), model('modular_street_seating', (n) => /^(arm_rest|back_support|crossbar|legs|seat$|seat_back|suspended_support_01)/.test(n), T(1.16, 0, 0))]);
+  const [own, saints, lamp, set, statue, bench] = await Promise.all([sculptures(), fetch('./props/saints.bin').then(async (q) => { if (!q.ok) throw new Error(`saints.bin: ${q.status}`); return decodeSaints(await q.arrayBuffer()); }), model('street_lamp_01'), model('outdoor_table_chair_set_01'), model('gothic_statue'), model('modular_street_seating', (n) => /^(arm_rest|back_support|crossbar|legs|seat$|seat_back|suspended_support_01)/.test(n), T(1.16, 0, 0))]);
   const object = new THREE.Group(), r = rng(11), seats: Seat[] = [], fields: Field[] = [], used: P2[] = [];
   const field = (m: Model, range: number, cast = true) => { const f = new Field(m, range, cast); fields.push(f); object.add(f.object); return f; };
   // Rzeczy nie mogą zagradzać przejścia, więc liczy się odległość od osi najbliższej ulicy.
@@ -70,17 +71,11 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   }
   const bulbs = [pane, ...lamp.map((q) => q.m as THREE.MeshStandardMaterial).filter((m) => /glass|bulb/.test(m.name))]; for (const m of bulbs) m.emissive.setRGB(1, 0.58, 0.25);
 
-  // Posągi: grupy z mapy na cokołach.
   const sand = statue.map(({ g, m }) => { const o = m as THREE.MeshStandardMaterial; return { g, m: new THREE.MeshStandardMaterial({ color: '#7f7a72', roughness: 0.95, normalMap: o.normalMap, normalScale: new THREE.Vector2(0.7, 0.7) }) }; });
-  const figures = field(sand, 260), base = new THREE.BoxGeometry(1, 1, 1);
-  const plinth = field([{ g: merge([part(base, '#98969a', { p: [0, 0.2, 0], s: [2.1, 0.4, 1.7] }), part(base, '#a3a1a2', { p: [0, 1.15, 0], s: [1.7, 1.6, 1.3] }), part(base, '#b0aeac', { p: [0, 2.02, 0], s: [1.95, 0.18, 1.55] })]), m: mat.stone }], 260);
+  const figures = field(sand, 260);
+  // Posągi mostu: każda grupa jest inna.
   const sites = sculptureSites(deck, city, (x, z) => world.groundAt(x, z, -1e9)), sculpted = createBridgeSculptures(own, sites, mat); object.add(sculpted); for (const p of footprint(sites)) world.addPost(p.x, p.z, p.r, p.y);
-  sts.forEach((s, i) => {
-    if (isOwnSculpture(s.name)) return;
-    const o = deck.at(s.s), y = deck.height(s.s), yaw = Math.atan2(o.d[1] * s.side, -o.d[0] * s.side), n = /,| a |se /.test(s.name) ? 3 : 1;
-    plinth.add(s.x, y, s.z, yaw, [n > 1 ? 1.35 : 0.95, 1, 0.95]);
-    for (let k = 0; k < n; k++) { const u = n > 1 ? (k - 1) * 0.8 : 0, h = k === 1 || n === 1 ? 1.42 : 1.08; figures.add(s.x + Math.cos(yaw) * u, y + 2.1, s.z - Math.sin(yaw) * u, yaw + (k - 1) * (n > 1 ? 0.6 : 0) + (i % 3) * 0.2, [(i + k) % 2 ? h : -h, h * (1 + (i % 4) * 0.05), h]); }
-  });
+  const saintAt = saintSites(deck, city, saints), saintly = createBridgeSaints(saints, saintAt, mat); object.add(saintly.object); for (const p of saintPosts(saintAt)) world.addPost(p.x, p.z, p.r, p.y);
   // Ujemna skala odwraca trójkąty, więc rysujemy obie strony.
   for (const f of sand) f.m.side = THREE.DoubleSide;
   const gold = statue.map(({ g }) => ({ g, m: new THREE.MeshStandardMaterial({ color: '#e0ae48', metalness: 0.9, roughness: 0.32 }) }));
@@ -140,7 +135,7 @@ export async function createProps(city: CityData, world: CollisionWorld, graph: 
   };
   rack(start, 6);
   for (const p of city.points) if (p.k === 'bike' && p.x > -1040 && p.x < 945 && p.z > -730 && p.z < 395) rack([p.x, p.z], 4);
-  return { lamps: lights, glow(k) { flame.emissiveIntensity = k * 6; candle.object.visible = k > 0.01; for (const m of bulbs) m.emissiveIntensity = k * (m === pane ? 3.2 : /bulb/.test(m.name) ? 9 : 2.2); }, object, seats, bikes, update(eye) { for (const f of fields) f.update(eye); for (const g of sculpted.children) g.visible = Math.hypot(g.position.x - eye.x, g.position.z - eye.z) < 420; } };
+  return { lamps: lights, glow(k) { flame.emissiveIntensity = k * 6; candle.object.visible = k > 0.01; for (const m of bulbs) m.emissiveIntensity = k * (m === pane ? 3.2 : /bulb/.test(m.name) ? 9 : 2.2); }, object, seats, bikes, update(eye) { for (const f of fields) f.update(eye); saintly.update(eye.x, eye.z); for (const g of sculpted.children) g.visible = Math.hypot(g.position.x - eye.x, g.position.z - eye.z) < 420; } };
 }
 /** Krzesła w zestawie, w układzie stolika; ustalane na podstawie modelu. */
 const chairs: Seat[] = [{ x: 0.04, y: 0, z: 0.57, yaw: Math.PI + 0.24 }, { x: -0.06, y: 0, z: -0.5, yaw: 0.27 }];
