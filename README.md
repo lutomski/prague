@@ -43,6 +43,6 @@ then `npm run data:build`. Textures and models are built by `scripts/fetch-asset
 and `build-*.py` (these need Blender and ffmpeg).
 
 Sources: © OpenStreetMap contributors (ODbL), ČÚZK DMR 5G (CC BY 4.0), Poly Haven (CC0), Barlow typeface (OFL),
-Microsoft Rocketbox (MIT).
+Microsoft Rocketbox (MIT), Noto Sans Hebrew (OFL).
 
 Current state, known simplifications and pitfalls: [TODO.md](TODO.md) (in Polish).

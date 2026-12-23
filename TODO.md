@@ -10,11 +10,17 @@ Kolejka, każdy punkt osobnym PR:
 1. Wirtualny spacer po Pradze. Decyzje i pakiety: `docs/virtual-walk-design.md`, badania: `docs/research/`.
    Zrobione: historie przy miejscach (pakiet 1), ślady w bruku i na murze (pakiet 2),
    trasa „Od Orloja pod Ścianę Lennona” (pakiet 3), pełna godzina pod Orlojem (pakiet 4),
-   wschodnia strona Rynku (pakiet 5). Dalej po kolei:
-   - trzy rzeźby mostu.
+   wschodnia strona Rynku (pakiet 5), trzy rzeźby mostu (pakiet 6). Dalej po kolei:
+   - pozostałe posągi mostu: 28 miejsc nadal zajmuje jedna powielona figura. `scripts/build-statues.py` ma gotowe
+     głowy, dłonie, szaty i zbroję, więc każda kolejna postać to nowe zestawienie tych części;
+   - św. Salwator, kopuła św. Mikołaja, Karol IV, pomnik Husa, Złota Brama, kielich na fasadzie Týna.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
 ## Nie blokuje
+
+- **Rzeźby mostu** (`scripts/build-statues.py`, `src/landmarks/bridgeSculptures.ts`): Nepomucen, Kalwaria i Bruncvík
+  są wymodelowani według zdjęć, bez skanów, więc twarze i płaskorzeźby są uproszczone. Po zmianie skryptu uruchomić
+  Blendera; `tests/bridgeSculptures.test.ts` pilnuje części, rozmiaru pliku i kierunku ścian.
 
 - **Wschodnia strona Rynku** (`src/landmarks/eastSide.ts`): układ fasad jest ze zdjęć, wymiary detali szacowane, stiuk
   i fresk uproszczone. Okna tych trzech frontów nie świecą nocą. Ryzality i kolumny pałacu z mapy są pominięte w `SKIP`.
