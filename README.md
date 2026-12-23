@@ -1,5 +1,7 @@
 # Praga: spokojny spacer w 3D
 
+**Zagraj: https://lutomski.github.io/prague/** (komputer z klawiaturą i myszą, około 40 MB)
+
 Spacer pieszo albo rowerem po centrum Pragi w przeglądarce: od Rynku Staromiejskiego
 przez most Karola na Malą Stranę. Na dziedziniec katedry przenosi menu pod `Esc`. Układ ulic, obrysy budynków i rzeźba
 terenu pochodzą z prawdziwych map. Three.js, TypeScript, Vite, bez backendu.
