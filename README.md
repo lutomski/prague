@@ -43,6 +43,7 @@ then `npm run data:build`. Textures and models are built by `scripts/fetch-asset
 and `build-*.py` (these need Blender and ffmpeg).
 
 Sources: © OpenStreetMap contributors (ODbL), ČÚZK DMR 5G (CC BY 4.0), Poly Haven (CC0), Barlow typeface (OFL),
-Microsoft Rocketbox (MIT), Noto Sans Hebrew (OFL).
+Microsoft Rocketbox (MIT), Noto Sans Hebrew (OFL). Sounds and music were generated
+with ElevenLabs; the chosen takes and their processing are in `scripts/sounds.json` and `scripts/build-sounds.py`.
 
 Current state, known simplifications and pitfalls: [TODO.md](TODO.md) (in Polish).

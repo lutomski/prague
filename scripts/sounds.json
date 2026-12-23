@@ -1,0 +1,145 @@
+{
+ "river": {
+  "kind": "loop",
+  "file": "rzeka-2.mp3",
+  "elevenlabs": "2eJkBgxHnNu8XnDf7uCB"
+ },
+ "crowd": {
+  "kind": "loop",
+  "file": "gwar-4.mp3",
+  "filter": "highpass=f=130",
+  "elevenlabs": "1h2nXh9OwGSYwYt9VWkT"
+ },
+ "birds": {
+  "kind": "loop",
+  "file": "ptaki-3.mp3",
+  "filter": "highpass=f=1300:p=2,highpass=f=1300:p=2",
+  "elevenlabs": "HBU9bDwebIy0CJBEnsLy"
+ },
+ "crickets": {
+  "kind": "loop",
+  "file": "swierszcze-4.mp3",
+  "filter": "highpass=f=2200:p=2,highpass=f=2200:p=2",
+  "elevenlabs": "lO3tqJIDcCvdgyL8j1Ie"
+ },
+ "rain": {
+  "kind": "loop",
+  "file": "deszcz-4.mp3",
+  "filter": "highpass=f=150",
+  "elevenlabs": "0WNQrtAeFNN29xzRDczr"
+ },
+ "air": {
+  "kind": "loop",
+  "file": "powietrze-2.mp3",
+  "elevenlabs": "6VlHyZ5WxhJOgtAjbs09"
+ },
+ "tram": {
+  "kind": "loop",
+  "file": "tramwaj-3.mp3",
+  "elevenlabs": "nMSF16N9bA7M8W7eOklB"
+ },
+ "bike": {
+  "kind": "loop",
+  "file": "rower-2.mp3",
+  "filter": "highpass=f=90",
+  "elevenlabs": "S16J0MWwO4hWg57h996C"
+ },
+ "tram-bell": {
+  "kind": "hit",
+  "file": "dzyn-2.mp3",
+  "end": 1.8,
+  "elevenlabs": "mOASvcgrKKfJWkZ7q1JJ"
+ },
+ "bike-bell": {
+  "kind": "hit",
+  "file": "dzwonek-3.mp3",
+  "end": 1.4,
+  "elevenlabs": "7QppiREOuUjmuP7z9ljL"
+ },
+ "doors": {
+  "kind": "hit",
+  "file": "drzwi-1.mp3",
+  "end": 2.4,
+  "elevenlabs": "h1zg6iNT22ikSm356VPC"
+ },
+ "cup": {
+  "kind": "hit",
+  "file": "filizanka-1.mp3",
+  "filter": "atrim=start=0.9,asetpts=PTS-STARTPTS",
+  "end": 0.55,
+  "elevenlabs": "QawxmpZFCzcICYClbVA8"
+ },
+ "pigeons": {
+  "kind": "hit",
+  "file": "golebie-2.mp3",
+  "filter": "atrim=start=0.35,asetpts=PTS-STARTPTS,highpass=f=120",
+  "end": 2.6,
+  "elevenlabs": "yQ69ovfclX7MejgFJRsJ"
+ },
+ "death-bell": {
+  "kind": "hit",
+  "file": "smierc-3.mp3",
+  "end": 1.4,
+  "elevenlabs": "uV5X2lm1XLoZBpP2SJRA"
+ },
+ "rooster": {
+  "kind": "hit",
+  "file": "kogut-2.mp3",
+  "filter": "atrim=start=0.35,asetpts=PTS-STARTPTS",
+  "end": 2.4,
+  "elevenlabs": "oRFvGHnKSOORxMEkzZ2v"
+ },
+ "tower-bell": {
+  "kind": "hit",
+  "file": "dzwon-4.mp3",
+  "end": 7.8,
+  "elevenlabs": "LozvU17LtU5nEoGRkRg4"
+ },
+ "accordion": {
+  "kind": "music",
+  "file": "akordeon-1.mp3",
+  "elevenlabs": "S3iUA2D2mil2I8QO9mAo"
+ },
+ "piano": {
+  "kind": "music",
+  "file": "fortepian-1.mp3",
+  "elevenlabs": "ywsFrxlJVwkUT7UEc0Oj"
+ },
+ "steps": {
+  "kind": "steps",
+  "len": 0.4,
+  "cuts": {
+   "krok-2.mp3": [
+    1.93,
+    2.52,
+    3.12,
+    3.65,
+    4.38,
+    4.99,
+    5.52,
+    6.09,
+    6.66,
+    7.23
+   ]
+  },
+  "elevenlabs": "5bduNFJz4dEh8qTYVijr"
+ },
+ "snow-steps": {
+  "kind": "steps",
+  "len": 0.5,
+  "cuts": {
+   "snieg-3.mp3": [
+    0.66,
+    1.3,
+    1.83,
+    3.12,
+    3.62,
+    4.32,
+    4.87,
+    5.6,
+    6.25
+   ]
+  },
+  "elevenlabs": "tvGUf2XX7YPGly6w187a"
+ }
+}

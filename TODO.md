@@ -48,6 +48,10 @@ Kolejka, każdy punkt osobnym PR:
   historie miejsc. `Esc` nie zawsze może przejąć kursor (ograniczenie przeglądarki), dlatego mysz rozgląda się
   także bez przejęcia; kliknięcie w widok przejmuje kursor na stałe.
 
+- **Dźwięk** (`src/audio/`, `public/audio/`): nagrania i muzyka z ElevenLabs, wybór wersji i obróbka w `scripts/sounds.json`
+  oraz `scripts/build-sounds.py`. Surowe pliki leżą tylko lokalnie w `.cache/sounds`, można je pobrać ponownie po numerach
+  z listy. Wersje wybrane pomiarem i ze spektrogramów, nie na słuch. Głośności: `levels` w `src/audio/mix.ts`.
+
 - **Płynność** (pomiar 2026-12-23, Chrome bez okna, 1500 × 733, pełna skala, słonecznie): Rynek, most Karola, Orloj i Zamek
   po około 60 kl./s, czyli limit ekranu. Pełny ekran o dużej gęstości i słabszy sprzęt niezmierzone.
 
