@@ -11,12 +11,14 @@ Kolejka, każdy punkt osobnym PR:
    Zrobione: historie przy miejscach (pakiet 1), ślady w bruku i na murze (pakiet 2),
    trasa „Od Orloja pod Ścianę Lennona” (pakiet 3), pełna godzina pod Orlojem (pakiet 4),
    wschodnia strona Rynku (pakiet 5), trzy rzeźby mostu (pakiet 6),
-   wszystkie pozostałe posągi mostu. Dalej po kolei:
-   - św. Salwator, kopuła św. Mikołaja, Złota Brama, kielich na fasadzie Týna.
+   wszystkie pozostałe posągi mostu, pomniki na placach i kościoły.
    Historia wchodzi tylko razem z tym, co opisuje. Decyzje podejmuje zespół produktowy, bez pytania o każdą z osobna.
 
 ## Nie blokuje
 
+- **Kościoły** (`src/landmarks/churches.ts`, `mosaic.ts`): front św. Salwatora, kopuła i hełm św. Mikołaja, Złota Brama
+  z mozaiką, Madonna na Týnie. Bryły z mapy, które to zastępuje: `REPLACED` i `UNROOFED`. Mozaika narysowana od nowa,
+  układ scen jak w katedrze. Nawa Salwatora z mapy jest szersza niż naprawdę, więc wystaje zza spływów.
 - **Pomniki na placach** (`src/landmarks/monuments.ts`, te same skrypty co posągi mostu): Hus, Karol IV i figury Kolumny
   Mariackiej według zdjęć. Postacie, twarze i napisy uproszczone. Po zmianie rzeźb: `build-saints.py`, potem `pack-saints.ts`.
 - **Posągi mostu** (`scripts/build-saints.py`, `scripts/clay.py`, `src/landmarks/bridgeSaints.ts`): 28 grup skomponowanych
