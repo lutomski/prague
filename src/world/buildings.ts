@@ -5,6 +5,7 @@ import type { P2 } from '../data/geo.ts';
 import type { Terrain } from './terrain.ts';
 import { buildGable, facet, gableFor } from './gables.ts';
 import { SCULPTED } from '../landmarks/details.ts';
+import { BAROQUE, REPLACED, UNROOFED } from '../landmarks/churches.ts';
 import { PLASTERED, isFront } from '../landmarks/eastSide.ts';
 import type { Materials } from './materials.ts';
 import { MeshBuilder, Tiles } from './builder.ts';
@@ -78,6 +79,9 @@ const PLINTH: [number, number][] = [[0.09, -3], [0.09, 0.55], [0, 0.62]];
 /** Nazwy kolorów z mapy są jaskrawe; prawdziwy tynk nigdy taki nie jest. */
 function muted(c: THREE.Color): THREE.Color { const h = { h: 0, s: 0, l: 0 }; c.getHSL(h, THREE.SRGBColorSpace); if (h.h > 0.12 && h.h < 0.2 && h.s > 0.8) h.h = 0.115; return c.setHSL(h.h, Math.min(h.s, 0.55), Math.min(0.86, Math.max(0.42, h.l * (h.s > 0.8 ? 1.2 : 1))), THREE.SRGBColorSpace); }
 
+/** Czy ściana jest z gotyckiego kamienia: wieże i kościoły bez koloru tynku na mapie, poza barokowymi. */
+export const gothicWall = (b: Building): boolean => !PLASTERED.has(b.id) && !BAROQUE.has(b.id) && (SCULPTED.has(b.id) || ((b.k === 'church' || b.k === 'tower') && (!b.wc || /sand|grey|gray|brown|copper/.test(b.wc))));
+
 export function createBuildings(city: CityData, terrain: Terrain, mat: Materials): BuiltCity {
   const group = new THREE.Group();
   const tiles = new Tiles<Tile>(140, () => ({ facade: new MeshBuilder(true), tiles: new MeshBuilder(), slate: new MeshBuilder(), trim: new MeshBuilder(), stone: new MeshBuilder(), metal: new MeshBuilder(), orn: new Map() }));
@@ -87,12 +91,12 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
   const nearShop = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of shops.map.get(`${Math.floor(x / 20) + a},${Math.floor(z / 20) + b}`) ?? []) if (Math.hypot(p[0] - x, p[1] - z) < 9) return true; return false; };
 
   city.buildings.forEach((b, bi) => {
+    if (REPLACED.has(b.id)) return;
     const ring = unpack(b.o), holes = (b.h ?? []).map(unpack), r = rng(b.id), base = bases[bi];
     const T = tiles.at(ring[0][0], ring[0][1]);
     const own = PLASTERED.get(b.id), party = new Set(b.p ?? []); if (own) ring.forEach((p, i) => { if (isFront(b.id, p, ring[(i + 1) % ring.length])) party.add(i); });
-    const stoneC = b.wc && /sand|grey|gray|brown|copper/.test(b.wc);
-    const plainWall = SCULPTED.has(b.id), gothic = !own && (plainWall || ((b.k === 'church' || b.k === 'tower') && (!b.wc || !!stoneC)));
-    const tint = gothic ? SAND.clone().lerp(SOOT, r() * 0.8) : b.wc ? muted(css(b.wc)).lerp(WHITE, 0.12) : PLASTER[Math.floor(r() * PLASTER.length)].clone();
+    const plainWall = SCULPTED.has(b.id), gothic = gothicWall(b), stucco = BAROQUE.get(b.id);
+    const tint = gothic ? SAND.clone().lerp(SOOT, r() * 0.8) : stucco ? new THREE.Color(stucco) : b.wc ? muted(css(b.wc)).lerp(WHITE, 0.12) : PLASTER[Math.floor(r() * PLASTER.length)].clone();
     if (!gothic) tint.offsetHSL((r() - 0.5) * 0.015, 0, (r() - 0.5) * 0.04);
     if (b.wc === 'darkgray' || b.wc === 'darkgrey') tint.set('#5b5c60');
     const skin = tint.clone(); if (own) { tint.set(own.wall); skin.set(own.front); }
@@ -177,6 +181,7 @@ export function createBuildings(city: CityData, terrain: Terrain, mat: Materials
     });
 
     // Dach
+    if (UNROOFED.has(b.id)) return;
     const roof = buildRoof(b), rc = roofColor(b, r), dark = (b.k === 'church' || b.k === 'tower' || b.b > 20) && /gray|grey/.test(b.rc ?? '') && b.r > 4 ? rc.c.set('#33353c') : null, rm = rc.clay ? T.tiles : T.slate;
     for (let i = 0; i < roof.pos.length; i += 3) rm.v([roof.pos[i], roof.pos[i + 1] + base, roof.pos[i + 2]], roof.nor.slice(i, i + 3), roof.uv[(i / 3) * 2], roof.uv[(i / 3) * 2 + 1], rc.c);
     // Szczyt widać z obu stron, więc trójkąty dostają też odwrócone kopie. Współrzędne skanu biegną wzdłuż ściany.
