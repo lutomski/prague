@@ -52,8 +52,8 @@ export class CollisionWorld {
       if (distance((i + 0.5) * CELL, (j + 0.5) * CELL, a, b).d < CELL * 0.71 + pad) this.put(this.walls, i, j, w);
     }
   }
-  addPost(x: number, z: number, r: number) {
-    const p = { x, z, r, y: this.terrain.heightAt(x, z) };
+  addPost(x: number, z: number, r: number, y = this.terrain.heightAt(x, z)) {
+    const p = { x, z, r, y };
     for (let i = Math.floor((x - 1.5) / CELL); i <= (x + 1.5) / CELL; i++) for (let j = Math.floor((z - 1.5) / CELL); j <= (z + 1.5) / CELL; j++) this.put(this.posts, i, j, p);
   }
 
