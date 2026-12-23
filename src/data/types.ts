@@ -40,6 +40,10 @@ export interface CityData {
   greens: Area[];
   walls: { p: number[]; h: number }[];
   trams: number[][];
+  /** Przejazdy linii tramwajowych: numer, kierunek, tor i przystanki w metrach od początku toru. */
+  lines: { ref: string; to: string; p: number[]; stops: { n: string; s: number }[] }[];
+  /** Wejścia do metra. */
+  metro: [number, number][];
   points: PointItem[];
   bridges: { id: number; n: string; o: number[] }[];
   terrain: TerrainData;

@@ -27,8 +27,8 @@ test('popołudnie wygląda jak dotąd, a chmury zasłaniają też księżyc', ()
 });
 test('nad ranem ulice są prawie puste, w środku dnia pełne, a kawiarnie w nocy zamknięte', () => {
   expect(streetLife(14).walkers).toBe(1); expect(streetLife(3.5).walkers).toBeLessThan(0.1); expect(streetLife(3.5).walkers).toBeGreaterThan(0); expect(streetLife(23).walkers).toBeLessThan(streetLife(20).walkers);
-  expect(streetLife(3).seats).toBe(0); expect(streetLife(19).seats).toBe(1); expect(streetLife(2).trams).toBeLessThan(0.4); expect(streetLife(2).trams).toBeGreaterThan(0); expect(streetLife(12).trams).toBe(1);
-  for (const k of ['walkers', 'seats', 'trams'] as const) expect(streetLife(0)[k]).toBeCloseTo(streetLife(24)[k]);
+  expect(streetLife(3).seats).toBe(0); expect(streetLife(19).seats).toBe(1);
+  for (const k of ['walkers', 'seats'] as const) expect(streetLife(0)[k]).toBeCloseTo(streetLife(24)[k]);
 });
 test('okna świecą wieczorem, a w środku nocy tylko nieliczne', () => {
   expect(windows(13)).toBe(0); expect(windows(21)).toBeGreaterThan(0.35); expect(windows(3)).toBeLessThan(0.1); expect(windows(3)).toBeGreaterThan(0);

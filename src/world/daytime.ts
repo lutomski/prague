@@ -46,13 +46,12 @@ export function blaze(l: Look, d: Day): Scene {
   return { ...l, sun: l.sun * d.power, haze, cloud, fill: l.fill * a, exposure: l.exposure * d.gain, warm: l.warm * (1 - 0.35 * d.stars), ambient: a, lamps: d.lamps, stars: d.stars * (1 - l.cover), dusk: glow, color: d.color };
 }
 
-/** Ile osób, gości kawiarni i tramwajów jest o tej porze, względem środka dnia. */
-export function streetLife(hour: number): { walkers: number; seats: number; trams: number } {
+/** Ile osób i gości kawiarni jest o tej porze, względem środka dnia. */
+export function streetLife(hour: number): { walkers: number; seats: number } {
   const h = wrap(hour);
   return {
     walkers: curve([[0, 0.2], [2, 0.08], [4, 0.05], [6, 0.12], [8, 0.4], [10, 0.8], [11.5, 1], [19, 1], [21, 0.75], [22.5, 0.42], [24, 0.2]], h),
     seats: curve([[7.5, 0], [9, 0.35], [12, 1], [14, 0.8], [17, 0.85], [18.5, 1], [20.5, 1], [22, 0.55], [23.2, 0]], h),
-    trams: curve([[0, 0.4], [0.8, 0.3], [4.3, 0.3], [5.5, 0.8], [6.5, 1], [20.5, 1], [22, 0.6], [24, 0.4]], h),
   };
 }
 /** Część okien, w których pali się światło. */

@@ -1,87 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import type { CityData } from '../data/types.ts';
-import { rng, unpack } from '../data/geo.ts';
+import { rng } from '../data/geo.ts';
 import type { P2 } from '../data/geo.ts';
 import type { CollisionWorld } from '../physics/collision.ts';
 import { merge, part, tube } from '../world/parts.ts';
 
-const paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
 const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
-const glass = new THREE.MeshStandardMaterial({ color: '#141a1e', roughness: 0.04, metalness: 0.35, emissive: '#ffcf95', emissiveIntensity: 0 });
-/** Oświetlone wnętrza tramwajów i ich reflektory. */
-const beam = new THREE.MeshStandardMaterial({ color: '#fff6d8', emissive: '#ffe2b0', emissiveIntensity: 0 });
-export const tramLights = (k: number) => { glass.emissiveIntensity = k * 0.42; beam.emissiveIntensity = k * 7; };
 const B = (w: number, h: number, d: number, r = 0) => (r ? new RoundedBoxGeometry(w, h, d, 4, r) : new THREE.BoxGeometry(w, h, d));
-
-/** Wagon w stylu Tatry T3: czerwony dół, kremowa góra; przód w +Z. */
-function tramCar(): THREE.Group {
-  const g = new THREE.Group(), L = 14, red = '#a81e1c', cream = '#ece2c8';
-  const l = [part(B(2.5, 1.15, L, 0.32), red, { p: [0, 1.12, 0] }), part(B(2.44, 0.42, L - 0.1, 0.2), cream, { p: [0, 2.86, 0] }), part(B(1.9, 0.24, L - 2, 0.1), '#b9b5a8', { p: [0, 3.12, 0] }), part(B(2.53, 0.07, L - 0.5), cream, { p: [0, 1.62, 0] }), part(B(2.2, 0.35, L - 1.4), '#26272a', { p: [0, 0.45, 0] })];
-  for (const z of [-6.35, -4.6, -3, -1.45, 0.1, 1.65, 3.2, 4.75, 6.25]) for (const x of [-1.2, 1.2]) l.push(part(B(0.09, 1.1, 0.16), cream, { p: [x, 2.15, z] }));
-  for (const z of [-5.4, 0, 5.4]) for (const y of [0.75, 2.62]) l.push(part(B(0.03, y > 1 ? 0.05 : 0.04, 1.3), '#6d1210', { p: [-1.255, y, z] }));
-  for (const z of [-6.99, 6.99]) for (const x of [-0.75, 0.75]) l.push(part(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 16), z > 0 ? '#fff6d8' : '#c22', { p: [x, 1.05, z], r: [Math.PI / 2, 0, 0] }));
-  l.push(part(B(1.1, 0.28, 0.05), '#111214', { p: [0, 2.78, 6.98] }), part(B(0.5, 0.18, 0.06), '#f2b63c', { p: [0, 2.78, 6.99] }), tube([[-0.7, 3.25, -1], [0, 4.1, 0.3], [0, 4.1, 0.3], [0.7, 3.25, -1]], 0.025, '#3a3b3e'), tube([[0, 4.1, 0.3], [-0.5, 5.0, -0.7]], 0.02, '#3a3b3e'), tube([[0, 4.1, 0.3], [0.5, 5.0, -0.7]], 0.02, '#3a3b3e'), tube([[-0.9, 5.02, -0.7], [0.9, 5.02, -0.7]], 0.03, '#3a3b3e'));
-  for (const z of [-4.2, -2.3, 2.3, 4.2]) for (const x of [-0.72, 0.72]) l.push(part(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 20), '#55565a', { p: [x, 0.34, z], r: [0, 0, Math.PI / 2] }));
-  const w = new THREE.Mesh(B(2.38, 1.12, L - 0.16, 0.22), glass); w.position.y = 2.14;
-  const h = new THREE.Mesh(merge([-0.75, 0.75].map((x) => part(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 16), '#ffffff', { p: [x, 1.05, 7], r: [Math.PI / 2, 0, 0] }))), beam); g.add(h);
-  const b = new THREE.Mesh(merge(l), paint); b.castShadow = w.castShadow = b.receiveShadow = true; g.add(b, w);
-  return g;
-}
-
-class Track {
-  readonly pts: P2[]; readonly len: number; private readonly acc: number[] = [0];
-  constructor(pts: P2[]) { this.pts = pts; for (let i = 1; i < pts.length; i++) this.acc.push(this.acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); this.len = this.acc[this.acc.length - 1]; }
-  at(s: number): P2 { let a = 0, b = this.pts.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (this.acc[m] <= s) a = m; else b = m; } const k = (s - this.acc[a]) / (this.acc[b] - this.acc[a] || 1), p = this.pts[a], q = this.pts[b]; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }
-}
-/** Skleja odcinki torów z mapy w długie przejazdy przez okolicę. */
-function tracks(city: CityData): Track[] {
-  const segs = city.trams.map(unpack), key = (p: P2) => `${Math.round(p[0])},${Math.round(p[1])}`, at = new Map<string, number[]>();
-  segs.forEach((s, i) => { for (const p of [s[0], s[s.length - 1]]) { const k = key(p); (at.get(k) ?? at.set(k, []).get(k)!).push(i); } });
-  const out: Track[] = [], used = new Set<number>();
-  for (const seed of segs.map((_, i) => i).sort((a, b) => segs[b].length - segs[a].length)) {
-    if (used.has(seed)) continue;
-    let line = [...segs[seed]]; used.add(seed); const mine = new Set([seed]);
-    for (let side = 0; side < 2; side++) {
-      for (let k = 0; k < 60; k++) {
-        const e = line[line.length - 1], p = line[line.length - 2], ux = e[0] - p[0], uz = e[1] - p[1], U = Math.hypot(ux, uz) || 1; let best = 0.8, pick: P2[] | null = null, id = -1;
-        for (const i of at.get(key(e)) ?? []) { if (mine.has(i)) continue; const s = key(segs[i][0]) === key(e) ? segs[i] : [...segs[i]].reverse(), vx = s[1][0] - s[0][0], vz = s[1][1] - s[0][1], c = (ux * vx + uz * vz) / U / (Math.hypot(vx, vz) || 1); if (c > best) { best = c; pick = s; id = i; } }
-        if (!pick) break; line.push(...pick.slice(1)); used.add(id); mine.add(id);
-      }
-      line = line.reverse();
-    }
-    const t = new Track(line); if (t.len > 350) out.push(t);
-  }
-  return out;
-}
-
-interface Tram { cars: THREE.Group[]; track: Track; s: number; v: number; wait: number; rang: boolean; out: boolean }
-export class Trams {
-  readonly object = new THREE.Group(); nearest = Infinity; ring: ((d: number) => void) | null = null;
-  private readonly trams: Tram[] = []; private readonly world: CollisionWorld;
-  constructor(city: CityData, world: CollisionWorld) {
-    this.world = world; const list = tracks(city), proto = tramCar(), r = rng(5);
-    list.slice(0, 6).forEach((track) => { for (let k = 0; k < (track.len > 1200 ? 2 : 1); k++) { const cars = [proto.clone(), proto.clone()]; this.object.add(...cars); this.trams.push({ cars, track, s: track.len * (0.15 + 0.5 * k + r() * 0.2), v: 6, wait: 0, rang: false, out: true }); } });
-  }
-  /** Jaka część tramwajów kursuje. Zjeżdżają i wracają na końcu trasy, poza widokiem. */
-  service = 1;
-  update(dt: number, player: { x: number; z: number; y: number }) {
-    dt = Math.min(dt, 0.1); this.nearest = Infinity;
-    for (const [i, t] of this.trams.entries()) {
-      if (!t.out) { if ((i + 0.5) / this.trams.length < this.service) { t.out = true; t.s = 31; for (const c of t.cars) c.visible = true; } else continue; }
-      // Hamuje przed człowiekiem na torach i dzwoni.
-      let stop = false; for (const d of [2, 5, 8, 12]) { const p = t.track.at(Math.min(t.track.len, t.s + d)); if (Math.hypot(p[0] - player.x, p[1] - player.z) < 2.3) stop = true; }
-      const p0 = t.track.at(t.s), here = Math.hypot(p0[0] - player.x, p0[1] - player.z); this.nearest = Math.min(this.nearest, here);
-      if (stop && !t.rang) { t.rang = true; this.ring?.(here); } if (!stop) t.rang = false;
-      t.v += Math.max(-4 * dt, Math.min(0.9 * dt, (stop ? 0 : 8) - t.v)); t.s += t.v * dt;
-      if (t.s > t.track.len) { t.s = 31; if ((i + 0.5) / this.trams.length >= this.service) { t.out = false; for (const c of t.cars) c.visible = false; continue; } }
-      t.cars.forEach((c, i) => {
-        const a = t.track.at(Math.max(0, t.s - i * 14.7 - 3.3)), b = t.track.at(Math.max(0, t.s - i * 14.7 - 10.7)), ya = this.world.groundAt(a[0], a[1], 1e9), yb = this.world.groundAt(b[0], b[1], 1e9), L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
-        c.position.set((a[0] + b[0]) / 2, (ya + yb) / 2, (a[1] + b[1]) / 2); c.rotation.set(-Math.atan2(ya - yb, L), Math.atan2(a[0] - b[0], a[1] - b[1]), 0, 'YXZ');
-      });
-    }
-  }
-}
 
 /** Rower wodny albo łódka z ławkami. */
 function rowBoat(c: string): THREE.Group {
