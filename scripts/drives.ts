@@ -4,7 +4,8 @@ interface Way { type: string; id: number; nodes?: number[]; tags?: Record<string
 interface Arc { a: number; b: number; p: P2[]; off: number; v: number; len: number; name: string }
 export interface Drive { p: number[]; v: number[] }
 
-const WIDTH: Record<string, number> = { secondary: 9, tertiary: 7.5, secondary_link: 5, tertiary_link: 5, residential: 5.5, unclassified: 5.5, living_street: 5 }, STEP = 2;
+export const WIDTH: Record<string, number> = { secondary: 9, tertiary: 7.5, secondary_link: 5, tertiary_link: 5, residential: 5.5, unclassified: 5.5, living_street: 5 };
+const STEP = 2;
 const closed = /^(private|no|delivery|destination|permit|agricultural|forestry)$/;
 export const drivable = (t: Record<string, string>) => t.highway in WIDTH && t.area !== 'yes' && !t.tunnel && !closed.test(t.motor_vehicle ?? t.vehicle ?? t.access ?? '');
 
@@ -38,7 +39,7 @@ export function makeDrives(raw: Way[], project: (lat: number, lon: number) => P2
   return drives;
 }
 /** Środek pasa: prawa strona ulicy, z zaokrąglonymi zakrętami. */
-function lay(l: Arc[]): Drive {
+export function lay(l: Pick<Arc, 'p' | 'off' | 'v'>[]): Drive {
   const pts: { x: number; z: number; o: number; v: number }[] = []; let left = 0;
   for (const a of l) for (let i = 0; i + 1 < a.p.length; i++) { const [p, q] = [a.p[i], a.p[i + 1]], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!L) continue; let s = left; for (; s < L; s += STEP) pts.push({ x: p[0] + ((q[0] - p[0]) * s) / L, z: p[1] + ((q[1] - p[1]) * s) / L, o: a.off, v: a.v }); left = s - L; }
   const soft = (get: (q: (typeof pts)[number]) => number, n: number) => { let c = pts.map(get); for (let r = 0; r < n; r++) c = c.map((v, i) => (i && i < c.length - 1 ? (c[i - 1] + 2 * v + c[i + 1]) / 4 : v)); return c; };

@@ -20,15 +20,15 @@ class Near { private readonly c = new Map<number, number[]>(); add(x: number, z:
 
 /** Zajmuje większość miejsc, pomijając te, które stałyby na trasie auta, tramwaju albo pieszych. */
 export function park(city: CityData, world: CollisionWorld, graph: WalkGraph, busy = 0.84): Parked[] {
-  const r = rng(1405), lanes = new Near(), paths = new Near(), things = new Near(), tracks = new Tracks(city), out: Parked[] = [];
-  for (const d of city.drives) lanes.line(unpack(d.p)); for (const e of graph.edges) { const a = graph.nodes[e.a], b = graph.nodes[e.b]; paths.line([[a.x, a.z], [b.x, b.z]]); } for (const p of city.points) things.add(p.x, p.z);
+  const r = rng(1405), lanes = new Near(), wide = new Near(), paths = new Near(), things = new Near(), tracks = new Tracks(city), out: Parked[] = [];
+  for (const d of city.drives) lanes.line(unpack(d.p)); for (const b of city.buses) wide.line(unpack(b.p)); for (const e of graph.edges) { const a = graph.nodes[e.a], b = graph.nodes[e.b]; paths.line([[a.x, a.z], [b.x, b.z]]); } for (const p of city.points) things.add(p.x, p.z);
   const P = city.parking;
   for (let i = 0; i < P.length; i += 3) {
     const empty = r() > busy, type = FLEET[Math.floor(r() ** 1.15 * FLEET.length)], paint = r(), x = P[i] / 10 + (r() - 0.5) * 0.16, z = P[i + 1] / 10 + (r() - 0.5) * 0.16, yaw = P[i + 2] / 100 + (r() - 0.5) * 0.05; if (empty) continue;
     const c: Parked = { x, y: 0, z, yaw, pitch: 0, type, paint, id: i / 3 }, o = outline(c, 0.1), g = (p: P2) => world.groundAt(p[0], p[1], -1e9), s = Math.sin(yaw), k = Math.cos(yaw), h = type.base / 2;
     // Najpierw środek: większość odpada od razu, bez liczenia całego obrysu.
     if (lanes.within(x, z, 2) || paths.within(x, z, 1.4)) continue;
-    if (o.some((p) => world.solid(p[0], p[1], g(p) + 1) || world.inRiver(...p) || lanes.within(p[0], p[1], 1.35) || paths.within(p[0], p[1], 0.75) || things.within(p[0], p[1], 0.55) || tracks.distance(p[0], p[1]) < 1.75)) continue;
+    if (o.some((p) => world.solid(p[0], p[1], g(p) + 1) || world.inRiver(...p) || lanes.within(p[0], p[1], 1.35) || wide.within(p[0], p[1], 1.8) || paths.within(p[0], p[1], 0.75) || things.within(p[0], p[1], 0.55) || tracks.distance(p[0], p[1]) < 1.75)) continue;
     // Obrysy na mapie czasem zachodzą na siebie.
     if (out.some((q) => Math.hypot(q.x - x, q.z - z) < 5.2 && (inside(q, o) || inside(c, outline(q, 0.1))))) continue;
     const f = g([x + s * h, z + k * h]), b = g([x - s * h, z - k * h]); if (Math.abs(f - b) > 0.8) continue; c.y = (f + b) / 2; c.pitch = -Math.atan2(f - b, type.base); out.push(c);

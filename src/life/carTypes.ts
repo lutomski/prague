@@ -1,3 +1,6 @@
+import type { TramType } from './tramline.ts';
+/** Wymiary, które wystarczą, żeby pojazd jechał ulicą. */
+export interface Frame { len: number; width: number; base: number; nose: number; wheel: number; pace: number }
 /** Auta wymyślonych marek. Wymiary jak u prawdziwych samochodów z tych samych klas. */
 export interface CarType { brand: string; model: string; shape: 'kombi' | 'hatch' | 'sedan' | 'suv' | 'mini' | 'van'; len: number; width: number; height: number; /** rozstaw osi */ base: number; /** od zderzaka do przedniej osi */ nose: number; wheel: number; /** temperament kierowcy */ pace: number }
 export const FLEET: readonly CarType[] = [
@@ -8,3 +11,8 @@ export const FLEET: readonly CarType[] = [
   { brand: 'MILO', model: 'Uno e Mezzo', shape: 'mini', len: 3.57, width: 1.63, height: 1.49, base: 2.3, nose: 0.72, wheel: 0.295, pace: 0.93 },
   { brand: 'RHEINAU', model: 'Lastra', shape: 'van', len: 4.9, width: 1.9, height: 1.97, base: 3, nose: 0.93, wheel: 0.335, pace: 0.9 },
 ];
+/** Miejskie autobusy: dwunastometrowy na 207 i krótszy na 194, bo na Małej Stranie jest ciasno. */
+export const BUSES: Record<'bus' | 'midi', Frame & { kind: TramType }> = {
+  bus: { len: 12, width: 2.55, base: 5.9, nose: 2.75, wheel: 0.48, pace: 0.86, kind: { name: 'bus', len: 12, sections: [{ from: 0, to: 12, a: 2.75, b: 8.65 }], doors: [1.4, 5.9, 10.3], floor: 0.34, walk: [2.4, 10.8], half: 1.27 } },
+  midi: { len: 8.6, width: 2.4, base: 4.3, nose: 2.35, wheel: 0.42, pace: 0.86, kind: { name: 'midi', len: 8.6, sections: [{ from: 0, to: 8.6, a: 2.35, b: 6.65 }], doors: [1.25, 4.6], floor: 0.34, walk: [2.3, 7.4], half: 1.2 } },
+};

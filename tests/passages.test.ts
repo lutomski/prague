@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { unpack } from '../src/data/geo.ts';
 import { BOUNDS, CollisionWorld } from '../src/physics/collision.ts';
 import { createDecks } from '../src/world/decks.ts';
-import { BULLS, doorway, inPassage } from '../src/world/passages.ts';
+import { BULLS, LETENSKA, doorway, inPassage } from '../src/world/passages.ts';
 import { Terrain } from '../src/world/terrain.ts';
 import { city } from './helpers.ts';
 
@@ -22,3 +22,8 @@ test('na dach domu na skarpie nie wchodzi się z ulicy', () => {
   expect([...new Set(bad)]).toEqual([]);
 });
 function inside(x: number, z: number, r: [number, number][]) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }
+test('tramwaje i autobusy przejeżdżają pod domem na Letenskiej, a nie przez ścianę', () => {
+  const hits = new Set<string>(), near = (x: number, z: number) => Math.hypot(x - LETENSKA.a[0], z - LETENSKA.a[1]) < 30;
+  for (const p of [...city.lines.map((l) => l.p), ...city.buses.map((l) => l.p), ...city.drives.map((l) => l.p)]) { const l = unpack(p); for (let i = 0; i + 1 < l.length; i++) for (let k = 0; k < 4; k++) { const x = l[i][0] + ((l[i + 1][0] - l[i][0]) * k) / 4, z = l[i][1] + ((l[i + 1][1] - l[i][1]) * k) / 4; if (near(x, z) && world.solid(x, z, world.groundAt(x, z, -1e9) + 1.5)) hits.add(`${Math.round(x)},${Math.round(z)}`); } }
+  expect([...hits]).toEqual([]);
+});

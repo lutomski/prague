@@ -1,6 +1,7 @@
 // Zamienia surowe dane OSM i terenu z .cache/ na zwarty public/data/prague.json.
 import { makeDrives } from './drives.ts';
 import { slots } from './parking.ts';
+import { makeBuses } from './buses.ts';
 import { Terrain } from '../src/world/terrain.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -348,7 +349,9 @@ const seed = ((s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647
 const drives = makeDrives(core as Parameters<typeof makeDrives>[0], (a, b) => project(a, b) as P2, rim, seed, 26);
 const lots = read('parking').filter((e) => e.geometry && /^(street_side|surface|lane)$/.test(e.tags?.parking ?? (e.tags?.amenity === 'parking_space' ? 'surface' : ''))).map((e) => ({ ring: cleanRing(pts(e.geometry)), orientation: e.tags!.orientation })).filter((l): l is { ring: P2[]; orientation: string } => !!l.ring && l.ring.length > 3 && inBox(centroid(l.ring)));
 const parking = slots(lots, seed).flatMap(([x, z, a]) => [Math.round(x * 10), Math.round(z * 10), Math.round(a * 100)]);
-const city: CityData = { lines, metro, drives, parking, buildings, far, roads, plazas, water, ponds, greens, walls: walls.filter((w) => !onDeck(w)), trams, points, bridges, terrain };
+const buses = makeBuses(transit as Parameters<typeof makeBuses>[0], (a, b) => project(a, b) as P2, near, buildings.filter((b) => b.b <= 2.6 && b.k !== 'roof' && b.e >= 0.6).map((b) => unpack(b.o)));
+for (const b of buses) console.log(b.ref, b.to, `${b.p.length} m`, b.stops.map((s) => `${s.n} ${s.s}`).join(', '));
+const city: CityData = { lines, metro, drives, buses, parking, buildings, far, roads, plazas, water, ponds, greens, walls: walls.filter((w) => !onDeck(w)), trams, points, bridges, terrain };
 const json = JSON.stringify(city);
 writeFileSync(new URL('../public/data/prague.json', import.meta.url), json);
 const kinds: Record<string, number> = {};
